@@ -33,6 +33,10 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
                    b'callRecordingEnabled', b'callRecordingListEnabled', b'captureReplaceFavoritesTab',
                    b'HaogeCallRecorderRealtime'):
         assert marker in binary, ('recording code missing from the single tweak dylib', marker)
+    for marker in (b'SBHomeGesturePanGestureRecognizer', b'_shouldBegin',
+                   b'translationInView:', b'velocityInView:', b'disableBottomHomeBarSwipe',
+                   b'SBHomeGestureFinalDestinationSwitcherModifier', b'currentFinalDestination'):
+        assert marker in binary, ('home-bar early veto missing from the same injection dylib', marker)
     assert b'AxsCallRecorder' not in binary
     for marker in (b'weTypeVoiceNoJump', b'com.tencent.wetype', b'WXKBURL_STARTVOICERECORD',
                    b'animationDisabled', b'objectForActivationSetting:', b'flagForActivationSetting:',

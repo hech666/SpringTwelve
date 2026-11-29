@@ -48,6 +48,9 @@ jobs:
           "$RUNNER_TEMP/haoge-motionx-activation-tests"
           xcrun clang -std=c11 -Wall -Wextra -Werror tests/haoge-motionx-helper-tests.c -o "$RUNNER_TEMP/haoge-motionx-helper-tests"
           "$RUNNER_TEMP/haoge-motionx-helper-tests"
+          python3 scripts/verify-homebar-swipe.py
+          xcrun clang -std=c11 -Wall -Wextra -Werror tests/haoge-homebar-swipe-tests.c -o "$RUNNER_TEMP/haoge-homebar-swipe-tests"
+          "$RUNNER_TEMP/haoge-homebar-swipe-tests"
           python3 scripts/verify-misc-integration.py
       - name: Build arm64e Roothide integrated package
         shell: bash

@@ -12,6 +12,7 @@ export HAOGE_CALLRECORDER_LAME_PREFIX="$(pwd)/MP3Helper/.build/arm64e/install"
 python3 scripts/verify-preferences.py
 python3 scripts/verify-wetype-voice.py
 python3 scripts/verify-misc-integration.py
+python3 scripts/verify-homebar-swipe.py
 python3 scripts/verify-haoge-recording.py
 if [ ! -f MP3Helper/.build/arm64e/install/lib/libmp3lame.a ]; then
     bash MP3Helper/build-lame-macos.sh

@@ -1,5 +1,18 @@
 # 禁用横条左右滑动切换 App
 
+## 48版：识别前拒绝横滑
+
+用户提供的视频显示，旧终点拦截会让 App 卡片先跟手横移，再回弹。48版新增 `SBHomeGesturePanGestureRecognizer -_shouldBegin` 前置判定：原方法仍先调用一次；原本不允许开始时保持不允许；原本允许且旧开关开启时，使用该识别器 view 坐标下的 translation，零位移时回退 velocity，仅在水平方向绝对值严格大于垂直方向时返回 NO。手势不先开始再被取消，目标是让纯横滑不产生卡片拖动/回弹，而非全局关闭动画。
+
+垂直优先、等幅对角线、零运动及异常非有限坐标均不被新策略额外拒绝。上滑回桌面/进后台仍走系统路径；应用自身的横向列表不经过本 Hook。若手势先以上滑开始、之后才转横向，不能静态保证没有已开始的动画。保留原终点 1/2→0 逻辑作补充保护。
+
+新 Hook 仅在 SpringBoard、类是 UIPanGestureRecognizer 子类且 `_shouldBegin` 的无显式参数 BOOL ABI 符合时注册；与旧终点 Hook 分别校验。公开运行时头文件只证明选择器/继承存在，不证明真机调用顺序或视觉效果：
+- [iOS16.3 运行时声明](https://developer.limneos.net/?ios=16.3&framework=SpringBoard&header=SBHomeGesturePanGestureRecognizer.h)
+- [固定iOS17识别器头](https://github.com/MTACS/iOS-17-Runtime-Headers/blob/d1d960dfaa4107765dd7fcf891e4967c0930d5fd/PrivateFrameworks/SpringBoard.framework/SBHomeGesturePanGestureRecognizer.h)
+- [固定iOS17父类头](https://github.com/MTACS/iOS-17-Runtime-Headers/blob/d1d960dfaa4107765dd7fcf891e4967c0930d5fd/PrivateFrameworks/SpringBoard.framework/SBScreenEdgePanGestureRecognizer.h)
+
+48版验证：实际共享方向策略有20000组有限值用例及垂直/对角/零/非有限边界；另有源码范围校验、Logos/arm64e编译和云端整包检查。均不替代 UIKit 手势/设备动画实测。安装后须注销 SpringBoard 加载新 Hook；原开关值保持，不新增开关或持久化值。
+
 ## 设置与边界
 
 - 位置：SpringTwelve → 禁用和隐藏 → **禁用横条左右滑动切换 App**。
@@ -29,11 +42,11 @@
 4. 返回编码严格为有符号整数 `q` 或 `l`，对应本机 `long long` 或 `long` 的宽度必须为 8 字节。
 5. 隐式参数编码分别为 `@` 和 `:`。
 
-校验失败直接跳过本模块，不尝试猜测其他选择器。注册**不依赖开关当前值**，因此启动时 OFF 不会阻止后续在已有配置刷新机制下开启；无需为切换此开关额外重装 Hook。
+校验失败只跳过相应 Hook，不尝试猜测其他选择器。注册**不依赖开关当前值**，因此启动时 OFF 不会阻止后续在已有配置刷新机制下开启；无需为切换此开关额外重装 Hook。
 
-`Makefile` 已使用 `$(wildcard Hooks/*.xm Sources/*.m)`，自动纳入新文件，无须修改。偏好契约现为 Phone/DisableHide/General **5/13/7** 项，共 **25** 个唯一键。
+`Makefile` 使用 wildcard 纳入本文件；48版单注入库结构保持不变。现有四分类为 Phone/DisableHide/General/Misc **9/13/7/3**，共 **32** 个唯一键。
 
-## 已执行验证
+## 历史端口验证（不是48版设备实测）
 
 - 独立模型从新文件提取实际 ABI guard 和方法体，以宿主 C++ stub 编译执行，并以附件方法体及独立期望值交叉核对。
 - ABI 矩阵 **1082** 例：缺失类/方法、正确 `q/l`、错误返回类型、0–5 个参数、错误隐式参数编码。
