@@ -51,6 +51,9 @@ jobs:
           python3 scripts/verify-homebar-swipe.py
           xcrun clang -std=c11 -Wall -Wextra -Werror tests/haoge-homebar-swipe-tests.c -o "$RUNNER_TEMP/haoge-homebar-swipe-tests"
           "$RUNNER_TEMP/haoge-homebar-swipe-tests"
+          python3 scripts/verify-airdrop.py
+          xcrun clang++ -std=gnu++17 -fobjc-arc -fblocks -Wall -Wextra -Werror -framework Foundation tests/haoge-airdrop-tests.mm -o "$RUNNER_TEMP/haoge-airdrop-tests"
+          "$RUNNER_TEMP/haoge-airdrop-tests"
           python3 scripts/verify-misc-integration.py
       - name: Build arm64e Roothide integrated package
         shell: bash

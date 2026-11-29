@@ -154,6 +154,11 @@
     "defaults": "com.haoge.springtwelve",
     "default": false
   },
+  "hideAirDrop": {
+    "cell": "PSSwitchCell",
+    "defaults": "com.haoge.springtwelve",
+    "default": false
+  },
   "motionX120HzRecordingEnabled": {
     "cell": "PSSwitchCell",
     "defaults": "com.haoge.springtwelve",

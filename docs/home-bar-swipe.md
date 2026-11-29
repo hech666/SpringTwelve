@@ -44,7 +44,7 @@
 
 校验失败只跳过相应 Hook，不尝试猜测其他选择器。注册**不依赖开关当前值**，因此启动时 OFF 不会阻止后续在已有配置刷新机制下开启；无需为切换此开关额外重装 Hook。
 
-`Makefile` 使用 wildcard 纳入本文件；48版单注入库结构保持不变。现有四分类为 Phone/DisableHide/General/Misc **9/13/7/3**，共 **32** 个唯一键。
+`Makefile` 使用 wildcard 纳入本文件；48版单注入库结构保持不变。现有四分类为 Phone/DisableHide/General/Misc **9/14/7/3**，共 **33** 个唯一键。
 
 ## 历史端口验证（不是48版设备实测）
 
