@@ -163,5 +163,20 @@
     "cell": "PSSwitchCell",
     "defaults": "com.haoge.springtwelve",
     "default": false
+  },
+  "suppressBatteryServiceWarnings": {
+    "cell": "PSSwitchCell",
+    "defaults": "com.haoge.springtwelve",
+    "default": false
+  },
+  "suppressSoftwareUpdatePrompt": {
+    "cell": "PSSwitchCell",
+    "defaults": "com.haoge.springtwelve",
+    "default": false
+  },
+  "suppressActivationPrompt": {
+    "cell": "PSSwitchCell",
+    "defaults": "com.haoge.springtwelve",
+    "default": false
   }
 }

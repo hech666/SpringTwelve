@@ -17,6 +17,9 @@ HaogeSpringTwelve_CCFLAGS = -std=gnu++17
 # Imported modules keep their own ownership/exception semantics; recorder flags are unchanged.
 Sources/HaogeSpringTwelveMotionX.mm_CFLAGS += -fno-objc-arc -fobjc-exceptions -fcxx-exceptions -fexceptions -fblocks -Wno-unused-parameter
 $(foreach source,$(wildcard Sources/HaogeSpringTwelveI27*.mm),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fcxx-exceptions -fexceptions -fblocks))
+# New display-only guards use Objective-C runtime signature/exception checks.
+Sources/HaogeSpringTwelveSettingsGuards.m_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra -Werror
+Sources/HaogeSpringTwelveActivation.m_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra -Werror
 HaogeSpringTwelve_FRAMEWORKS = UIKit QuartzCore CoreGraphics CoreFoundation Foundation AVFoundation CoreTelephony Contacts CallKit CoreMedia
 HaogeSpringTwelve_LIBRARIES = substrate
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)

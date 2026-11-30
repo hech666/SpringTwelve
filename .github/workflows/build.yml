@@ -55,6 +55,15 @@ jobs:
           xcrun clang++ -std=gnu++17 -fobjc-arc -fblocks -Wall -Wextra -Werror -framework Foundation tests/haoge-airdrop-tests.mm -o "$RUNNER_TEMP/haoge-airdrop-tests"
           "$RUNNER_TEMP/haoge-airdrop-tests"
           python3 scripts/verify-misc-integration.py
+      - name: Verify three display guards and same-source host tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-display-guards.py
+          xcrun clang -x c -std=c11 -Wall -Wextra -Werror -DHAOGE_SPRINGTWELVE_ACTIVATION_TEST_MAIN tests/haoge-activation-policy.m -o "$RUNNER_TEMP/haoge-activation-policy-tests"
+          "$RUNNER_TEMP/haoge-activation-policy-tests"
+          xcrun clang -fobjc-arc -fblocks -fobjc-exceptions -Wall -Wextra -Werror -framework Foundation tests/haoge-settings-guards-tests.m -o "$RUNNER_TEMP/haoge-settings-guards-tests"
+          "$RUNNER_TEMP/haoge-settings-guards-tests"
       - name: Build arm64e Roothide integrated package
         shell: bash
         run: |

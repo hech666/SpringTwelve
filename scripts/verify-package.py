@@ -41,6 +41,13 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
                    b'initWithActivityItemsConfiguration:', b'setExcludedActivityTypes:',
                    b'shouldSkipPeopleSuggestions', b'setShouldSkipPeopleSuggestions:'):
         assert marker in binary, ('AirDrop module missing from the same injection dylib', marker)
+    for marker in (b'suppressBatteryServiceWarnings', b'suppressSoftwareUpdatePrompt',
+                   b'BatteryUIResourceClass', b'getBatteryServiceSuggestion',
+                   b'FLGroupViewModelImpl', b'softwareupdate',
+                   b'suppressActivationPrompt', b'BuddyUpdateFinishedController',
+                   b'controllerNeedsToRunForClass:', b'_createConditionalFlowItemForClass:',
+                   b'_dismissWithAction:'):
+        assert marker in binary, ('guard module missing from the same injection dylib', marker)
     assert b'AxsCallRecorder' not in binary
     for marker in (b'weTypeVoiceNoJump', b'com.tencent.wetype', b'WXKBURL_STARTVOICERECORD',
                    b'animationDisabled', b'objectForActivationSetting:', b'flagForActivationSetting:',
@@ -56,7 +63,8 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     assert plistlib.loads(filters[0].read_bytes()).get('Filter') == {
         'Mode': 'Any',
         'Bundles': ['com.apple.springboard', 'com.apple.mobilephone', 'com.apple.UIKit',
-                    'com.apple.UserNotificationsUIServer', 'com.apple.springboard.SpringBoardOutofCallUI'],
+                    'com.apple.UserNotificationsUIServer', 'com.apple.springboard.SpringBoardOutofCallUI',
+                    'com.apple.Preferences', 'com.apple.purplebuddy'],
         'Executables': ['druid', 'pasted', 'SpringBoard', 'backboardd', 'replayd'],
     }
 

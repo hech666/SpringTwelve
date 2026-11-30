@@ -1,0 +1,20 @@
+{
+  "settings_collection_base": "c8f228dbde2b80f267159c464e52797ba6d14919",
+  "branch": "feature/misc-ios27-motionx",
+  "main_branch_modified": false,
+  "settings_guards": {
+    "repository": "https://github.com/hech666/SettingsShelf",
+    "commit": "b43c06039820352018718e996738d4f79690f405",
+    "path": "Sources/HaogeSettingsShelfGuards.m",
+    "sha256": "16a825724bc28bac1682c6c32988ebaee57a72f5b55aac53998994c134e22bac",
+    "adaptation": "Collection namespace, existing shared default-OFF preferences, explicit selected-root list lifecycle, deferred native removal/rebuild, late-bundle retry; no shelf grouping or inventory features imported"
+  },
+  "activation_guard": {
+    "upload": "ActivationSuppressor-1.1.5-core-reconstruction.zip",
+    "sha256": "e95bd33b871aab70ac20a97201f209d5c0475d2b23534de772dfc617c291c35a",
+    "nature": "Semantic reconstruction from static Mach-O analysis, not vendor original source",
+    "adaptation": "Collection namespace, existing default-OFF preference, process/ABI checks, idempotent Substrate installation, late-bundle retry, original action dismissal; no standalone preference domain or persistent log paths"
+  },
+  "scope": "Display/page handling only; no OTA service disabling, hardware/repair database changes, or real device activation/activation-lock changes",
+  "device_tested": false
+}

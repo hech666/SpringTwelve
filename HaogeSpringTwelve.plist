@@ -13,6 +13,8 @@
             <string>com.apple.UIKit</string>
             <string>com.apple.UserNotificationsUIServer</string>
             <string>com.apple.springboard.SpringBoardOutofCallUI</string>
+            <string>com.apple.Preferences</string>
+            <string>com.apple.purplebuddy</string>
         </array>
         <key>Executables</key>
         <array>

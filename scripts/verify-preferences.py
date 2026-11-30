@@ -6,7 +6,7 @@ project = Path(__file__).resolve().parent.parent
 resources = Path(sys.argv[1]) if len(sys.argv) > 1 else project/'HaogeSpringTwelvePrefs/Resources'
 contract = json.loads((project/'scripts/preferences-contract.json').read_text())
 root = plistlib.loads((resources/'HaogeSpringTwelveRoot.plist').read_bytes())
-pages = [('Phone','电话设置',9),('DisableHide','禁用和隐藏',14),('General','常规设置',7),('Misc','杂七杂八',3)]
+pages = [('Phone','电话设置',9),('DisableHide','禁用和隐藏',17),('General','常规设置',7),('Misc','杂七杂八',3)]
 assert len(root['items']) == 4
 seen = {}
 for link,(name,title,count) in zip(root['items'], pages):
@@ -34,4 +34,8 @@ assert [(x['key'], x['label']) for x in misc['items'] if 'key' in x] == [
 ]
 hidden = plistlib.loads((resources/'HaogeSpringTwelveDisableHide.plist').read_bytes())
 assert [(x['label'], x['default']) for x in hidden['items'] if x.get('key') == 'hideAirDrop'] == [('隐藏隔空投送', False)]
-print('Preferences PASS: root=4 real links; child switches=9/14/7/3; all 33 keys unique; AirDrop default OFF; Misc names/order and cell/default/domain/notification match contract; plist parse PASS')
+for key,label in [('suppressBatteryServiceWarnings','屏蔽部件与维修记录'),
+                  ('suppressSoftwareUpdatePrompt','屏蔽系统更新提示'),
+                  ('suppressActivationPrompt','屏蔽激活提示')]:
+    assert [(x['label'],x['default']) for x in hidden['items'] if x.get('key')==key] == [(label,False)]
+print('Preferences PASS: root=4 real links; child switches=9/17/7/3; all 36 keys unique; three new guards default OFF; old keys and Misc names/order match contract; plist parse PASS')
