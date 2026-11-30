@@ -305,7 +305,11 @@ int main(void) { @autoreleasepool {
 
     // Live cache does not change in the getter; reverse native runs happen next turn.
     root->haoge_springtwelve_settingsguard_loaded = YES;
-    root->haoge_springtwelve_settingsguard_source = @[battery, wifi, update, own, battery];
+    // Native removal locates a specifier by identity. Two separate rows must
+    // therefore use separate objects, even when their contents match.
+    id secondBattery = haoge_springtwelve_settingsguard_row(@"IMPORTANT_BATTERY_MESSAGE", 1, @{});
+    HAOGE_SPRINGTWELVE_SETTINGSGUARD_VERIFY(secondBattery != battery);
+    root->haoge_springtwelve_settingsguard_source = @[battery, wifi, update, own, secondBattery];
     [root reloadSpecifiers];
     haoge_springtwelve_settingsguard_drain();
     haoge_springtwelve_settingsguard_testRepair = YES;
