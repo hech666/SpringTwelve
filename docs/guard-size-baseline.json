@@ -1,0 +1,10 @@
+{
+  "commit": "6aa1af48014042db6970ba24621af0f87f829041",
+  "files": {
+    "Makefile": "4734ffe80c6c2d6afcfe1c224c8ba9a06b8d25ac3bbd476a8b8846500de45085",
+    "Sources/HaogeSpringTwelveSettingsGuards.m": "b69ee0b85e152612ebf5dbf18549c0b6241c4244afbecdc4a802adde63268b96",
+    "Sources/HaogeSpringTwelveSettingsGuards.h": "6fe1f2eaeab725ff59e133d0f9b3965b4524d76229a5ec1c65a47bbf03b1eee7",
+    "Sources/HaogeSpringTwelveActivation.m": "347f9ea59e7ecbe2200e8e89adbf5771f0043663937d9d6b136d93ef1c3a0ab5",
+    "Sources/HaogeSpringTwelveActivation.h": "958c149ba4db95f3c9ed105d79831a52a91c79ea8c3088ed9f5ea9b2f649a3aa"
+  }
+}

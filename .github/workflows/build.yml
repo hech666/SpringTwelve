@@ -64,11 +64,17 @@ jobs:
           "$RUNNER_TEMP/haoge-activation-policy-tests"
           xcrun clang -fobjc-arc -fblocks -fobjc-exceptions -Wall -Wextra -Werror -framework Foundation tests/haoge-settings-guards-tests.m -o "$RUNNER_TEMP/haoge-settings-guards-tests"
           "$RUNNER_TEMP/haoge-settings-guards-tests"
-      - name: Build arm64e Roothide integrated package
+          for OPT in -Os -Oz; do
+            xcrun clang "$OPT" -x c -std=c11 -Wall -Wextra -Werror -DHAOGE_SPRINGTWELVE_ACTIVATION_TEST_MAIN tests/haoge-activation-policy.m -o "$RUNNER_TEMP/haoge-activation-policy-tests"
+            "$RUNNER_TEMP/haoge-activation-policy-tests"
+            xcrun clang "$OPT" -fobjc-arc -fblocks -fobjc-exceptions -Wall -Wextra -Werror -framework Foundation tests/haoge-settings-guards-tests.m -o "$RUNNER_TEMP/haoge-settings-guards-tests"
+            "$RUNNER_TEMP/haoge-settings-guards-tests"
+          done
+      - name: Compare baseline and compact guards with Os and Oz
         shell: bash
         run: |
           set -euo pipefail
-          PACKAGE_VERSION="5.2.0-${GITHUB_RUN_NUMBER}" sh build.sh roothide
+          PACKAGE_VERSION="5.2.0-${GITHUB_RUN_NUMBER}" python3 scripts/compare-guard-size.py
       - name: Verify package
         shell: bash
         run: |
@@ -83,5 +89,6 @@ jobs:
           path: |
             packages/*.deb
             artifacts/RealtimeRelink/**
+            artifacts/SizeOptimization/**
           if-no-files-found: error
           retention-days: 30

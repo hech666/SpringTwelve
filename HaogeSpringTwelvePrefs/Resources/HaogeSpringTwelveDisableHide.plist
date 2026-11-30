@@ -184,42 +184,6 @@
 			<key>default</key>
 			<false/>
 		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>label</key>
-			<string>屏蔽部件与维修记录</string>
-			<key>key</key>
-			<string>suppressBatteryServiceWarnings</string>
-			<key>defaults</key>
-			<string>com.haoge.springtwelve</string>
-			<key>default</key>
-			<false/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>label</key>
-			<string>屏蔽系统更新提示</string>
-			<key>key</key>
-			<string>suppressSoftwareUpdatePrompt</string>
-			<key>defaults</key>
-			<string>com.haoge.springtwelve</string>
-			<key>default</key>
-			<false/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>label</key>
-			<string>屏蔽激活提示</string>
-			<key>key</key>
-			<string>suppressActivationPrompt</string>
-			<key>defaults</key>
-			<string>com.haoge.springtwelve</string>
-			<key>default</key>
-			<false/>
-		</dict>
 	</array>
 </dict>
 </plist>

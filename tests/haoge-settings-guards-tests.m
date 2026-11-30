@@ -159,6 +159,16 @@ static NSUInteger haoge_springtwelve_settingsguard_assertions;
 } while (0)
 
 int main(void) { @autoreleasepool {
+    // Compact matching relies on fixed terms being normalized once in source.
+    // Keep this invariant explicit so a future mixed-case term cannot regress it.
+    for (NSArray<NSString *> *terms in @[haoge_springtwelve_settingsguard_repairTerms(),
+                                         haoge_springtwelve_settingsguard_updatePropertyTerms(),
+                                         @[@"ios", @"可用", @"available", @"battery", @"电池"]]) {
+        for (NSString *term in terms) {
+            HAOGE_SPRINGTWELVE_SETTINGSGUARD_VERIFY([term isEqualToString:term.lowercaseString]);
+            HAOGE_SPRINGTWELVE_SETTINGSGUARD_VERIFY(haoge_springtwelve_settingsguard_textContainsAny(term.uppercaseString, @[term]));
+        }
+    }
     id group = haoge_springtwelve_settingsguard_row(@"GROUP", 0, @{@"footerText":@"keep mixed footer"});
     id battery = haoge_springtwelve_settingsguard_row(@"IMPORTANT_BATTERY_MESSAGE", 1, @{});
     id update = haoge_springtwelve_settingsguard_row(@"prompt", 1, @{@"bundle":@"SoftwareUpdate"});

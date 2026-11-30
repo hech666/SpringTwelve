@@ -64,15 +64,12 @@ static NSArray<NSString *> *haoge_springtwelve_settingsguard_updatePropertyKeys(
 static NSArray<NSString *> *haoge_springtwelve_settingsguard_updatePropertyTerms(void) {
     return @[@"softwareupdate", @"software_update"];
 }
-static NSArray<NSString *> *haoge_springtwelve_settingsguard_updateNameTerms(void) {
-    return @[@"ios", @"可用", @"available"];
-}
-
 static BOOL haoge_springtwelve_settingsguard_textContainsAny(NSString *text, NSArray<NSString *> *terms) {
     if (![text isKindOfClass:NSString.class] || text.length == 0) return NO;
     NSString *folded = text.lowercaseString;
+    // All static terms are pre-folded; fold only the inspected value.
     for (NSString *term in terms) {
-        if ([folded rangeOfString:term.lowercaseString].location != NSNotFound) return YES;
+        if ([folded rangeOfString:term].location != NSNotFound) return YES;
     }
     return NO;
 }
@@ -150,10 +147,9 @@ static BOOL haoge_springtwelve_settingsguard_updateRowMatches(id row) {
         if (haoge_springtwelve_settingsguard_valueContainsTerms(haoge_springtwelve_settingsguard_propertyValue(row, key), terms, 0)) return YES;
     }
     id name = haoge_springtwelve_settingsguard_zeroArgumentValue(row, NSSelectorFromString(@"name"));
-    NSArray *nameTerms = haoge_springtwelve_settingsguard_updateNameTerms();
     return [name isKindOfClass:NSString.class] &&
-        haoge_springtwelve_settingsguard_textContainsAny(name, @[nameTerms[0]]) &&
-        haoge_springtwelve_settingsguard_textContainsAny(name, @[nameTerms[1], nameTerms[2]]);
+        haoge_springtwelve_settingsguard_textContainsAny(name, @[@"ios"]) &&
+        haoge_springtwelve_settingsguard_textContainsAny(name, @[@"可用", @"available"]);
 }
 
 static NSString *haoge_springtwelve_settingsguard_stringFromItemValue(id value) {
