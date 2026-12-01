@@ -401,6 +401,8 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     }
     if (connected && !ended) [active addObject:call.UUID];
     [_haoge_callrecorder_voipPolicy haoge_callrecorder_updateConnectedUUIDs:active];
+    NSSet<CTCall *> *ctSnapshot=_haoge_callrecorder_cellularCenter.currentCalls;
+    NSInteger ctCount=_haoge_callrecorder_cellularCenter ? (ctSnapshot ? (NSInteger)ctSnapshot.count : -1) : -2;
     BOOL cellular=HaogeCallRecorderHasActiveCellular(_haoge_callrecorder_cellularCenter);
     BOOL enabled=HaogeCallRecorderVoIPEnabled();
     HaogeCallRecorderVoIPAction action=[_haoge_callrecorder_voipPolicy
@@ -408,7 +410,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     HaogeCallRecorderVoIPAction reconcile=[_haoge_callrecorder_voipPolicy
         haoge_callrecorder_reconcileActiveUUIDs:active cellular:cellular enabled:enabled];
     if (reconcile==HaogeCallRecorderVoIPActionStop) action=reconcile;
-    HaogeCallRecorderRecordLog(@"CallKit event connected=%d ended=%d active=%lu action=%ld",connected,ended,(unsigned long)active.count,(long)action);
+    HaogeCallRecorderRecordLog(@"CallKit event connected=%d ended=%d voipEnabled=%d cellularActive=%d ctCalls=%ld active=%lu action=%ld",connected,ended,enabled,cellular,(long)ctCount,(unsigned long)active.count,(long)action);
     if (action==HaogeCallRecorderVoIPActionStart) {
         _haoge_callrecorder_voipRequested=YES;
         [self haoge_callrecorder_startLocked];
@@ -421,8 +423,13 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
 }
 
 - (void)haoge_callrecorder_handleCallStatus:(int)status {
-    HaogeCallRecorderRecordLog(@"telephony status=%d", status);
     dispatch_async(_haoge_callrecorder_queue, ^{
+        NSSet<CTCall *> *ctSnapshot=self->_haoge_callrecorder_cellularCenter.currentCalls;
+        NSInteger ctCount=self->_haoge_callrecorder_cellularCenter ? (ctSnapshot ? (NSInteger)ctSnapshot.count : -1) : -2;
+        NSUInteger cxActive=0;
+        for (CXCall *cx in self->_haoge_callrecorder_voipObserver.calls)
+            if (cx.hasConnected && !cx.hasEnded) ++cxActive;
+        HaogeCallRecorderRecordLog(@"telephony status=%d phoneEnabled=%d voipEnabled=%d ctCalls=%ld cxActive=%lu source=%ld",status,HaogeSpringTwelveOn(@"callRecordingEnabled"),HaogeCallRecorderVoIPEnabled(),(long)ctCount,(unsigned long)cxActive,(long)self->_haoge_callrecorder_source);
         if (status == 1) {
             if (self->_haoge_callrecorder_source==HaogeCallRecorderSessionSourceVoIP && self->_haoge_callrecorder_active) {
                 self->_haoge_callrecorder_cellularStartRequested=YES;
@@ -466,8 +473,12 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC),_haoge_callrecorder_queue, ^{ [self haoge_callrecorder_probeGeneration:generation]; });
 }
 - (void)haoge_callrecorder_startLocked {
-    if (_haoge_callrecorder_active || _haoge_callrecorder_finishing ||
-        (_haoge_callrecorder_voipRequested ? !HaogeCallRecorderVoIPEnabled() : !HaogeSpringTwelveOn(@"callRecordingEnabled"))) return;
+    BOOL voipRequest=_haoge_callrecorder_voipRequested;
+    BOOL preferenceEnabled=voipRequest ? HaogeCallRecorderVoIPEnabled() : HaogeSpringTwelveOn(@"callRecordingEnabled");
+    if (_haoge_callrecorder_active || _haoge_callrecorder_finishing || !preferenceEnabled) {
+        if (voipRequest) HaogeCallRecorderRecordLog(@"VoIP helper start rejected active=%d finishing=%d enabled=%d",_haoge_callrecorder_active,_haoge_callrecorder_finishing,preferenceEnabled);
+        return;
+    }
     NSString *helper=HaogeCallRecorderResolveHelper(@"HaogeCallRecorderRealtime");
     NSString *directory=haoge_callrecorder_recordingDirectory();
     if (!helper || ![NSFileManager.defaultManager createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:NULL]) {
@@ -501,7 +512,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     NSUInteger generation=++_haoge_callrecorder_generation;
     dispatch_async(dispatch_get_main_queue(), ^{ [self->_haoge_callrecorder_indicator haoge_callrecorder_showText:@"正在启动实时录音" color:[UIColor colorWithWhite:.12 alpha:.94] hideAfter:0.]; });
     [self haoge_callrecorder_probeGeneration:generation];
-    HaogeCallRecorderRecordLog(@"one realtime helper spawned pid=%d",pid);
+    HaogeCallRecorderRecordLog(@"one realtime helper spawned pid=%d source=%ld voipEnabled=%d phoneEnabled=%d",pid,(long)_haoge_callrecorder_source,HaogeCallRecorderVoIPEnabled(),HaogeSpringTwelveOn(@"callRecordingEnabled"));
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0), ^{
         pid_t waited=0;int status=[worker haoge_callrecorder_wait:&waited];
         dispatch_async(self->_haoge_callrecorder_queue, ^{

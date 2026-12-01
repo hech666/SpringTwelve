@@ -1,6 +1,7 @@
 // LGPL-2.0-or-later. Same portable engine is built by iOS helper and host tests.
 #include "HaogeCallRecorderPCM.h"
 #include <algorithm>
+#include <stdio.h>
 namespace HaogeCallRecorder {
 bool Encoder::initialize(){
     lame=lame_init();
@@ -17,7 +18,10 @@ bool Encoder::load(unsigned s){
         // SampleTime is local to THIS queue only. HostTime anchors both queues.
         // Reject gaps and drift; do not silently resample or synthesize missing audio.
         drift[s]=(double)(mapped-expected[s]);
-        if(fabs(p->sampleTime-nextSample[s])>1.1 || fabs(drift[s]-previousDrift[s])>88){failure=31;return false;}
+        const double sampleDelta=fabs(p->sampleTime-nextSample[s]);
+        const double driftDelta=fabs(drift[s]-previousDrift[s]);
+        if(sampleDelta>1.1){fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity stream=%u kind=sample expected=%.3f actual=%.3f delta=%.3f\n",s,nextSample[s],p->sampleTime,sampleDelta);failure=31;return false;}
+        if(driftDelta>88){fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity stream=%u kind=host-drift previous=%.3f current=%.3f delta=%.3f frames\n",s,previousDrift[s],drift[s],driftDelta);failure=31;return false;}
         previousDrift[s]=drift[s];
         start[s]=expected[s];
     }else{start[s]=mapped;seen[s]=true;}

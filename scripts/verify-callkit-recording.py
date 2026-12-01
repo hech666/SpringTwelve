@@ -21,4 +21,8 @@ assert 'callRecordingEnabled' in hook and key in policy
 assert 'onHold:' not in hook and 'secondaryAudioShouldBeSilencedHint' not in hook
 assert 'MUtoolRecord' not in hook and 'MUtoolMixer' not in hook
 assert 'HaogeCallRecorderRealtime' in hook
-print('PASS default-off CallKit key, connected-call snapshot, UUID ownership and existing MP3 helper integration')
+for marker in ('voipEnabled=%d cellularActive=%d ctCalls=%ld', 'phoneEnabled=%d voipEnabled=%d ctCalls=%ld cxActive=%lu', 'source=%ld voipEnabled=%d phoneEnabled=%d'):
+    assert marker in hook,('missing runtime gate diagnostic',marker)
+pcm=(R/'HaogeRealtimeHelper/HaogeCallRecorderPCM.cpp').read_text()
+assert 'kind=sample' in pcm and 'kind=host-drift' in pcm
+print('PASS default-off CallKit key, connected-call snapshot, UUID ownership, gate diagnostics and existing MP3 helper integration')
