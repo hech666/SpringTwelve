@@ -134,6 +134,7 @@ int main(int argc,char **argv){@autoreleasepool{
     if(![output.stringByDeletingLastPathComponent isEqualToString:@"/var/mobile/Documents/CallRecordings"] || ![output.lastPathComponent hasPrefix:@"HaogeSpringTwelve-"] || ![output.pathExtension isEqualToString:@"mp3"])return 2;
     NSString *uuid=[output.lastPathComponent.stringByDeletingPathExtension substringFromIndex:@"HaogeSpringTwelve-".length];
     if(![[NSUUID alloc]initWithUUIDString:uuid])return 2;
+    haoge_callrecorder_log("engine-startup-sync-v1");
     NSString *controlName=[output.lastPathComponent stringByAppendingString:@".control"];
     NSString *diagnostics=[output.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"Diagnostics"];
     int controlDirectory=open(diagnostics.fileSystemRepresentation,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
