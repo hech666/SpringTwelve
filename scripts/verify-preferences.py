@@ -6,7 +6,7 @@ project = Path(__file__).resolve().parent.parent
 resources = Path(sys.argv[1]) if len(sys.argv) > 1 else project/'HaogeSpringTwelvePrefs/Resources'
 contract = json.loads((project/'scripts/preferences-contract.json').read_text())
 root = plistlib.loads((resources/'HaogeSpringTwelveRoot.plist').read_bytes())
-pages = [('Phone','电话设置',9),('DisableHide','禁用和隐藏',14),('General','常规设置',7),('Misc','杂七杂八',6)]
+pages = [('Phone','电话设置',10),('DisableHide','禁用和隐藏',14),('General','常规设置',7),('Misc','杂七杂八',6)]
 assert len(root['items']) == 4
 seen = {}
 for link,(name,title,count) in zip(root['items'], pages):
@@ -42,4 +42,4 @@ for key,label in [('suppressBatteryServiceWarnings','屏蔽部件与维修记录
                   ('suppressActivationPrompt','屏蔽激活提示')]:
     assert [(x['label'],x['default']) for x in misc['items'] if x.get('key')==key] == [(label,False)]
     assert not any(x.get('key')==key for x in hidden['items']), ('guard left in old category',key)
-print('Preferences PASS: root=4 real links; child switches=9/14/7/6; all 36 keys unique; three guards moved unchanged to Misc, default OFF; old keys and Misc names/order match contract; plist parse PASS')
+print('Preferences PASS: root=4 real links; child switches=10/14/7/6; all 37 keys unique; three guards moved unchanged to Misc, default OFF; other-app recording default OFF; old keys and Misc names/order match contract; plist parse PASS')

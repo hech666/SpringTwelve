@@ -2,6 +2,7 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <CoreTelephony/CTCallCenter.h>
 #import <CoreTelephony/CTCall.h>
+#import <CallKit/CallKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <dlfcn.h>
 #import <errno.h>
@@ -16,7 +17,11 @@
 #import "HaogeSpringTwelvePreferences.h"
 #import "HaogeSpringTwelveSwitches.h"
 #import "HaogeCallRecorderControl.h"
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 #import "HaogeCallRecorderNamingContext.h"
+#pragma clang diagnostic pop
+#import "HaogeCallRecorderVoIPPolicy.h"
 
 static int HaogeCallRecorderWriteControl(NSString *readyPath, BOOL aborting) {
     NSString *path = [readyPath.stringByDeletingPathExtension stringByAppendingPathExtension:@"control"];
@@ -72,6 +77,23 @@ static void HaogeCallRecorderRecordLog(NSString *format, ...) {
 static NSString * const HaogeCallRecorderRecordingStateChanged = @"com.haoge.springtwelve.recording.call-recording-state";
 static CFStringRef HaogeCallRecorderCallStatusNotification;
 static CFStringRef HaogeCallRecorderCallIdentificationNotification;
+
+typedef NS_ENUM(NSUInteger, HaogeCallRecorderSessionSource) {
+    HaogeCallRecorderSessionSourceNone = 0,
+    HaogeCallRecorderSessionSourceCellular = 1,
+    HaogeCallRecorderSessionSourceVoIP = 2,
+};
+
+static BOOL HaogeCallRecorderHasActiveCellular(CTCallCenter *center) {
+    if (!center) return YES; // No native-call knowledge: fail closed for VoIP.
+    for (CTCall *call in center.currentCalls)
+        if (![call.callState isEqualToString:CTCallStateDisconnected]) return YES;
+    return NO;
+}
+
+static BOOL HaogeCallRecorderVoIPEnabled(void) {
+    return HaogeSpringTwelveOn(HaogeCallRecorderVoIPRecordingEnabledKey);
+}
 
 @interface HaogeCallRecorderRecordingIndicator : NSObject
 @property(nonatomic, strong) UIWindow *haoge_callrecorder_window;
@@ -216,7 +238,7 @@ static CFStringRef HaogeCallRecorderCallIdentificationNotification;
 }
 @end
 
-@interface HaogeCallRecorderCallRecorder : NSObject {
+@interface HaogeCallRecorderCallRecorder : NSObject <CXCallObserverDelegate> {
 @public
     dispatch_queue_t _haoge_callrecorder_queue;
     HaogeCallRecorderRecordingWorker *_haoge_callrecorder_worker;
@@ -227,10 +249,17 @@ static CFStringRef HaogeCallRecorderCallIdentificationNotification;
     HaogeCallRecorderRecordingIndicator *_haoge_callrecorder_indicator;
     CTCallCenter *_haoge_callrecorder_cellularCenter;
     HaogeCallRecorderNamingContext *_haoge_callrecorder_namingContext;
+    HaogeCallRecorderVoIPPolicy *_haoge_callrecorder_voipPolicy;
+    CXCallObserver *_haoge_callrecorder_voipObserver;
+    BOOL _haoge_callrecorder_voipRequested;
+    BOOL _haoge_callrecorder_cellularStartRequested;
+    HaogeCallRecorderSessionSource _haoge_callrecorder_source;
 }
 + (instancetype)haoge_callrecorder_shared;
 - (void)haoge_callrecorder_installTelephonyObserver;
 - (void)haoge_callrecorder_handleCallStatus:(int)status;
+- (void)haoge_callrecorder_startLocked;
+- (void)haoge_callrecorder_handleVoIPCall:(CXCall *)call;
 - (void)haoge_callrecorder_stopLockedWithReason:(NSString *)reason;
 @end
 
@@ -283,6 +312,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     if (self) {
         _haoge_callrecorder_queue = dispatch_queue_create("com.haoge.springtwelve.recording.call-recording", DISPATCH_QUEUE_SERIAL);
         _haoge_callrecorder_indicator = [HaogeCallRecorderRecordingIndicator new];
+        _haoge_callrecorder_voipPolicy = [HaogeCallRecorderVoIPPolicy new];
         [[NSNotificationCenter defaultCenter] addObserver:self
             selector:@selector(haoge_callrecorder_preferencesChanged:)
             name:HaogeSpringTwelvePreferencesChanged object:nil];
@@ -292,8 +322,12 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
 
 - (void)haoge_callrecorder_preferencesChanged:(NSNotification *)notification {
     dispatch_async(_haoge_callrecorder_queue, ^{
-        if (!HaogeSpringTwelveOn(@"callRecordingEnabled") && self->_haoge_callrecorder_active)
+        if (!HaogeSpringTwelveOn(@"callRecordingEnabled") && self->_haoge_callrecorder_active &&
+            self->_haoge_callrecorder_source == HaogeCallRecorderSessionSourceCellular)
             [self haoge_callrecorder_stopLockedWithReason:@"设置已关闭"];
+        if (!HaogeCallRecorderVoIPEnabled() && self->_haoge_callrecorder_active &&
+            self->_haoge_callrecorder_source == HaogeCallRecorderSessionSourceVoIP)
+            [self haoge_callrecorder_stopLockedWithReason:@"其他应用通话录音已关闭"];
     });
 }
 
@@ -326,6 +360,11 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
             }
         };
         HaogeCallRecorderRecordLog(@"module loaded; cellular fallback installed; enabled=%d", HaogeSpringTwelveOn(@"callRecordingEnabled"));
+        if (NSClassFromString(@"CXCallObserver")) {
+            _haoge_callrecorder_voipObserver = [CXCallObserver new];
+            [_haoge_callrecorder_voipObserver setDelegate:self queue:_haoge_callrecorder_queue];
+            HaogeCallRecorderRecordLog(@"CallKit observer installed; voipEnabled=%d", HaogeCallRecorderVoIPEnabled());
+        }
         void *handle = dlopen("/System/Library/Frameworks/CoreTelephony.framework/CoreTelephony", RTLD_LAZY | RTLD_LOCAL);
         HaogeCallRecorderCTGetDefault getDefault = handle ? (HaogeCallRecorderCTGetDefault)dlsym(handle, "CTTelephonyCenterGetDefault") : NULL;
         HaogeCallRecorderCTAddObserver addObserver = handle ? (HaogeCallRecorderCTAddObserver)dlsym(handle, "CTTelephonyCenterAddObserver") : NULL;
@@ -347,11 +386,51 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     });
 }
 
+- (void)callObserver:(CXCallObserver *)observer callChanged:(CXCall *)call {
+    (void)observer;
+    [self haoge_callrecorder_handleVoIPCall:call];
+}
+
+- (void)haoge_callrecorder_handleVoIPCall:(CXCall *)call {
+    if (![call isKindOfClass:CXCall.class] || !call.UUID) return;
+    BOOL connected=call.hasConnected, ended=call.hasEnded;
+    NSMutableSet<NSUUID *> *active=[NSMutableSet set];
+    for (CXCall *current in _haoge_callrecorder_voipObserver.calls) {
+        if ([current isKindOfClass:CXCall.class] && current.UUID && current.hasConnected && !current.hasEnded)
+            [active addObject:current.UUID];
+    }
+    if (connected && !ended) [active addObject:call.UUID];
+    [_haoge_callrecorder_voipPolicy haoge_callrecorder_updateConnectedUUIDs:active];
+    BOOL cellular=HaogeCallRecorderHasActiveCellular(_haoge_callrecorder_cellularCenter);
+    BOOL enabled=HaogeCallRecorderVoIPEnabled();
+    HaogeCallRecorderVoIPAction action=[_haoge_callrecorder_voipPolicy
+        haoge_callrecorder_observeUUID:call.UUID connected:connected ended:ended cellular:cellular enabled:enabled];
+    HaogeCallRecorderVoIPAction reconcile=[_haoge_callrecorder_voipPolicy
+        haoge_callrecorder_reconcileActiveUUIDs:active cellular:cellular enabled:enabled];
+    if (reconcile==HaogeCallRecorderVoIPActionStop) action=reconcile;
+    HaogeCallRecorderRecordLog(@"CallKit event connected=%d ended=%d active=%lu action=%ld",connected,ended,(unsigned long)active.count,(long)action);
+    if (action==HaogeCallRecorderVoIPActionStart) {
+        _haoge_callrecorder_voipRequested=YES;
+        [self haoge_callrecorder_startLocked];
+        _haoge_callrecorder_voipRequested=NO;
+        if (!_haoge_callrecorder_voipPolicy.haoge_callrecorder_sessionStarted)
+            [_haoge_callrecorder_voipPolicy haoge_callrecorder_clearPendingSession];
+    } else if (action==HaogeCallRecorderVoIPActionStop && _haoge_callrecorder_source==HaogeCallRecorderSessionSourceVoIP) {
+        [self haoge_callrecorder_stopLockedWithReason:@"CallKit 通话结束或音源冲突"];
+    }
+}
+
 - (void)haoge_callrecorder_handleCallStatus:(int)status {
     HaogeCallRecorderRecordLog(@"telephony status=%d", status);
     dispatch_async(_haoge_callrecorder_queue, ^{
         if (status == 1) {
-            [self haoge_callrecorder_startLocked];
+            if (self->_haoge_callrecorder_source==HaogeCallRecorderSessionSourceVoIP && self->_haoge_callrecorder_active) {
+                self->_haoge_callrecorder_cellularStartRequested=YES;
+                [self haoge_callrecorder_stopLockedWithReason:@"蜂窝通话开始，切换录音来源"];
+                return;
+            }
+            if (self->_haoge_callrecorder_finishing) self->_haoge_callrecorder_cellularStartRequested=YES;
+            else [self haoge_callrecorder_startLocked];
             [self->_haoge_callrecorder_namingContext haoge_callrecorder_sample:self->_haoge_callrecorder_cellularCenter];
         } else if (status == 2 || status == 5) {
             // A rejected second call must not stop an already connected call.
@@ -361,6 +440,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
                     return;
                 }
             }
+            if (self->_haoge_callrecorder_source == HaogeCallRecorderSessionSourceVoIP) return;
             [self haoge_callrecorder_stopLockedWithReason:nil];
         }
     });
@@ -386,7 +466,8 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC),_haoge_callrecorder_queue, ^{ [self haoge_callrecorder_probeGeneration:generation]; });
 }
 - (void)haoge_callrecorder_startLocked {
-    if (_haoge_callrecorder_active || _haoge_callrecorder_finishing || !HaogeSpringTwelveOn(@"callRecordingEnabled")) return;
+    if (_haoge_callrecorder_active || _haoge_callrecorder_finishing ||
+        (_haoge_callrecorder_voipRequested ? !HaogeCallRecorderVoIPEnabled() : !HaogeSpringTwelveOn(@"callRecordingEnabled"))) return;
     NSString *helper=HaogeCallRecorderResolveHelper(@"HaogeCallRecorderRealtime");
     NSString *directory=haoge_callrecorder_recordingDirectory();
     if (!helper || ![NSFileManager.defaultManager createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:NULL]) {
@@ -404,6 +485,15 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     HaogeCallRecorderRecordingWorker *worker=[HaogeCallRecorderRecordingWorker new];worker.haoge_callrecorder_pid=pid;
     worker.haoge_callrecorder_readyPath=[[directory stringByAppendingPathComponent:@"Diagnostics"] stringByAppendingPathComponent:[name stringByAppendingString:@".ready"]];
     _haoge_callrecorder_worker=worker;_haoge_callrecorder_active=YES;_haoge_callrecorder_failed=NO;
+    _haoge_callrecorder_source = _haoge_callrecorder_voipRequested ? HaogeCallRecorderSessionSourceVoIP : HaogeCallRecorderSessionSourceCellular;
+    if (_haoge_callrecorder_source==HaogeCallRecorderSessionSourceVoIP) {
+        [_haoge_callrecorder_voipPolicy haoge_callrecorder_sessionStartedForUUID:_haoge_callrecorder_voipPolicy.haoge_callrecorder_pendingUUID];
+        if (!_haoge_callrecorder_voipPolicy.haoge_callrecorder_sessionStarted) {
+            _haoge_callrecorder_failed=YES;_haoge_callrecorder_active=NO;_haoge_callrecorder_finishing=YES;
+            [_haoge_callrecorder_worker haoge_callrecorder_requestAbort];
+            HaogeCallRecorderRecordLog(@"CallKit owner claim failed; helper aborted");
+        }
+    }
     _haoge_callrecorder_startedAt=NSDate.date.timeIntervalSince1970;
     HaogeCallRecorderNamingContext *namingContext=[HaogeCallRecorderNamingContext new];
     _haoge_callrecorder_namingContext=namingContext;
@@ -431,7 +521,17 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
                 }
             }
             self->_haoge_callrecorder_namingContext=nil;
+            if (self->_haoge_callrecorder_source == HaogeCallRecorderSessionSourceVoIP)
+                [self->_haoge_callrecorder_voipPolicy haoge_callrecorder_sessionStoppedForUUID:self->_haoge_callrecorder_voipPolicy.haoge_callrecorder_ownerUUID];
+            BOOL restartCellular=self->_haoge_callrecorder_cellularStartRequested;
+            self->_haoge_callrecorder_cellularStartRequested=NO;
+            BOOL cellularConnected=NO;
+            for (CTCall *current in self->_haoge_callrecorder_cellularCenter.currentCalls)
+                if ([current.callState isEqualToString:CTCallStateConnected]) { cellularConnected=YES; break; }
+            self->_haoge_callrecorder_source=HaogeCallRecorderSessionSourceNone;
             self->_haoge_callrecorder_worker=nil;self->_haoge_callrecorder_active=NO;self->_haoge_callrecorder_finishing=NO;
+            if (restartCellular && cellularConnected && HaogeSpringTwelveOn(@"callRecordingEnabled"))
+                [self haoge_callrecorder_startLocked];
             dispatch_async(dispatch_get_main_queue(), ^{
                 if(valid){[self->_haoge_callrecorder_indicator haoge_callrecorder_showSaved];[[NSNotificationCenter defaultCenter]postNotificationName:HaogeCallRecorderRecordingStateChanged object:nil];}
                 else [self->_haoge_callrecorder_indicator haoge_callrecorder_showFailure:@"实时采集未完成，请查诊断"];
@@ -452,6 +552,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
 
 static void HaogeCallRecorderCallNotification(CFNotificationCenterRef center, void *observer,
                                              CFStringRef name, const void *object, CFDictionaryRef userInfo) {
+    (void)center; (void)observer; (void)object;
     if (!userInfo || !HaogeCallRecorderCallStatusNotification ||
         !CFEqual(name, HaogeCallRecorderCallStatusNotification)) return;
     CFTypeRef value = CFDictionaryGetValue(userInfo, CFSTR("kCTCallStatus"));

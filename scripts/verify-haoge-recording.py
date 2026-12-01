@@ -18,7 +18,7 @@ mk=(R/'Makefile').read_text(); assert mk.count('TWEAK_NAME =')==1 and 'TWEAK_NAM
 assert 'Sources/*.mm' in mk and 'HaogeRealtimeHelper' in mk
 assert 'HAOGE_CALLRECORDER_LAME_PREFIX' in (R/'HaogeRealtimeHelper/Makefile').read_text()
 assert (R/'MP3Helper/README.md').is_file()
-keys=['callRecordingEnabled','callRecordingListEnabled','captureReplaceFavoritesTab','captureReplaceVoicemailTab']
+keys=['callRecordingEnabled','callRecordingListEnabled','captureReplaceFavoritesTab','captureReplaceVoicemailTab','haoge_springtwelve_voipRecordingEnabled']
 page=plistlib.loads((R/'HaogeSpringTwelvePrefs/Resources/HaogeSpringTwelvePhone.plist').read_bytes())
 found={i['key']:i for i in page['items'] if 'key' in i}
 for k in keys:
@@ -36,4 +36,4 @@ control=(R/'control').read_text()
 assert 'Package: com.haoge.springtwelve' in control and 'Conflicts: com.axs.springtwelve' in control
 assert not any('AxsCallRecorder' in p.name for p in R.rglob('*'))
 print('PASS exact renamed standalone4 engine/control hashes and pinned LAME source')
-print('PASS one tweak dylib target, shared prefs, 4 default-OFF phone recording switches, Haoge names')
+print('PASS one tweak dylib target, shared prefs, five default-OFF recording switches, Haoge names')

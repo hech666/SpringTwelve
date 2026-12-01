@@ -178,5 +178,10 @@
     "cell": "PSSwitchCell",
     "defaults": "com.haoge.springtwelve",
     "default": false
+  },
+  "haoge_springtwelve_voipRecordingEnabled": {
+    "cell": "PSSwitchCell",
+    "defaults": "com.haoge.springtwelve",
+    "default": false
   }
 }

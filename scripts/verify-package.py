@@ -31,6 +31,8 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     binary = dylibs[0].read_bytes()
     for marker in (b'HaogeCallRecorderCallRecorder', b'HaogeCallRecorderRecordingListViewController',
                    b'callRecordingEnabled', b'callRecordingListEnabled', b'captureReplaceFavoritesTab',
+                   b'haoge_springtwelve_voipRecordingEnabled', b'HaogeCallRecorderVoIPPolicy',
+                   b'callObserver:callChanged:', b'hasConnected', b'hasEnded',
                    b'HaogeCallRecorderRealtime'):
         assert marker in binary, ('recording code missing from the single tweak dylib', marker)
     for marker in (b'SBHomeGesturePanGestureRecognizer', b'_shouldBegin',

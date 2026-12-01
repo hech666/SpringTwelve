@@ -136,6 +136,20 @@
 			<key>default</key>
 			<false/>
 		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>其他 App 通话接通自动录音</string>
+			<key>key</key>
+			<string>haoge_springtwelve_voipRecordingEnabled</string>
+			<key>defaults</key>
+			<string>com.haoge.springtwelve</string>
+			<key>default</key>
+			<false/>
+			<key>footerText</key>
+			<string>仅尝试识别通过 CallKit 上报并已接通的通话；不保证所有 App、音频路由及双方声音均可采集。请先取得参与者同意；通话结束后保存为 MP3。</string>
+		</dict>
 	</array>
 </dict>
 </plist>
