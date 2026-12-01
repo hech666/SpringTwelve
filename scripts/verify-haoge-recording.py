@@ -4,9 +4,9 @@ from pathlib import Path
 import hashlib, json, plistlib, re, sys
 R=Path(__file__).resolve().parent.parent
 EXPECTED={
- 'HaogeRealtimeHelper/HaogeCallRecorderRealtime.mm':'579df8987cb518f47c6ccff4268f44b47a7527f8d07a85ca1d6d10edf1cadfb2',
- 'HaogeRealtimeHelper/HaogeCallRecorderPCM.cpp':'8462b1c3735706dc120bec79e246764dafa2c0a3b33b9441feb6eb6813559951',
- 'HaogeRealtimeHelper/HaogeCallRecorderPCM.h':'4ad90aeebd1fd0419c2e5b6bb7d24cec80665d9c2c2c433df48914f94d548b7f',
+ 'HaogeRealtimeHelper/HaogeCallRecorderRealtime.mm':'ffefd7f77400189d0f734930a132eaa9a9676ed89d67aa7997380bb820bb97d3',
+ 'HaogeRealtimeHelper/HaogeCallRecorderPCM.cpp':'a497d7ce4f38e6d792eb408375795a56f7459f8d7deec21b68f20b4c454cb140',
+ 'HaogeRealtimeHelper/HaogeCallRecorderPCM.h':'dbbb3e98bc5c1426f897afbddedcb86a7df20036cb15f8e1607f738f250735a6',
  'HaogeRealtimeHelper/HaogeCallRecorderValidation.h':'df1db2a49d95824f574fc1f5a7b62849d115fc0980019ec5d6c3fe5271e87083',
  'HaogeRealtimeHelper/entitlements.plist':'8179e6921467000438f487ec7979223f1954518003c88831f3ed208563043ec3',
  'Sources/HaogeCallRecorderControl.h':'9d1d7717d4981e2f6edd9ec7d915f1f053e8dd6855caa9e116cf85960f65277c',

@@ -19,7 +19,7 @@ jobs:
         run: |
           xcode-select -p
           xcrun --find clang
-          brew install dpkg ldid
+          brew install dpkg ldid lame
       - name: Fetch Theos and iOS SDK
         shell: bash
         run: |
@@ -74,6 +74,14 @@ jobs:
             xcrun clang "$OPT" -fobjc-arc -fblocks -fobjc-exceptions -Wall -Wextra -Werror -framework Foundation tests/haoge-settings-guards-tests.m -o "$RUNNER_TEMP/haoge-settings-guards-tests"
             "$RUNNER_TEMP/haoge-settings-guards-tests"
           done
+      - name: Run same-source audio startup and discontinuity regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOST_LAME="$(brew --prefix lame)"
+          mkdir -p "$RUNNER_TEMP/haoge-audio-tests"
+          xcrun clang++ -std=gnu++17 -O2 -Wall -Wextra -Werror -I"$HOST_LAME/include" HaogeRealtimeHelper/HaogeCallRecorderPCM.cpp HaogeRealtimeHelper/host-test.cpp -L"$HOST_LAME/lib" -lmp3lame -o "$RUNNER_TEMP/haoge-audio-tests/host-test"
+          "$RUNNER_TEMP/haoge-audio-tests/host-test" "$RUNNER_TEMP/haoge-audio-tests"
       - name: Build arm64e RootHide package
         shell: bash
         env:

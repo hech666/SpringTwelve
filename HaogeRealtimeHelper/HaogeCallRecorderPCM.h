@@ -33,15 +33,24 @@ struct Ring {
         producer.clear(std::memory_order_release);return ok;
     }
     const Block *peek() { auto r=read.load(std::memory_order_relaxed); return r<write.load(std::memory_order_acquire)?&blocks[r%Slots]:nullptr; }
+    const Block *peekAt(uint64_t offset) const {
+        auto r=read.load(std::memory_order_relaxed),w=write.load(std::memory_order_acquire);
+        return offset<w-r?&blocks[(r+offset)%Slots]:nullptr;
+    }
+    uint64_t available() const {
+        auto r=read.load(std::memory_order_relaxed),w=write.load(std::memory_order_acquire);
+        return w-r;
+    }
     void pop() { read.fetch_add(1,std::memory_order_release); }
 };
 class Encoder {
     Ring &a,&b; FILE *file; lame_t lame=nullptr;
-    const Block *block[2]={nullptr,nullptr}; unsigned cursor[2]={0,0};
+    const Block *block[2]={nullptr,nullptr}; unsigned cursor[2]={0,0},initialCursor[2]={0,0};
     int64_t start[2]={0,0},expected[2]={0,0}; double nextSample[2]={0,0}; bool seen[2]={false,false};
     double drift[2]={0,0},previousDrift[2]={0,0};
-    bool aligned=false; uint64_t leading=0,trailing=0,total=0;
+    bool aligned=false,startupReady=false; uint64_t leading=0,trailing=0,total=0,startupDiscard[2]={0,0},leadingPerStream[2]={0,0};
     int failure=0; unsigned char mp3[17440]; float left[BlockFrames],right[BlockFrames];
+    bool prepareStartup(bool ended);
     bool load(unsigned s);
     void consume(unsigned s,unsigned n);
 public:
@@ -55,5 +64,6 @@ public:
     uint64_t frames()const{return total;}
     uint64_t leadingTrim()const{return leading;}
     uint64_t trailingTrim()const{return trailing;}
+    uint64_t startupDiscardFrames(unsigned stream)const{return stream<2?startupDiscard[stream]:0;}
 };
 }
