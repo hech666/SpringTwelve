@@ -9,6 +9,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include "HaogeSpringTwelveServiceRestart.h"
+#include "HaogeSpringTwelveBatterySnapshot.h"
 
 /* Darwin libSystem ABI; not declared by this project's public SDK headers. */
 extern int proc_pidpath(int pid, void *buffer, uint32_t buffersize);
@@ -83,7 +84,8 @@ int haoge_springtwelve_powerHelperMain(int argc, char *argv[]) {
     if (argc != 2 || argv == NULL || argv[1] == NULL)
         return HaogeSpringTwelvePowerHelperUsage;
     int restartMotionX = strcmp(argv[1], "restart-motionx-services") == 0;
-    if (!restartMotionX && strcmp(argv[1], "userspace-reboot") != 0)
+    int batteryInfo = strcmp(argv[1], "battery-info") == 0;
+    if (!restartMotionX && !batteryInfo && strcmp(argv[1], "userspace-reboot") != 0)
         return HaogeSpringTwelvePowerHelperUsage;
     const char *parentPath = restartMotionX ? "/Applications/Preferences.app/Preferences" :
         "/System/Library/CoreServices/SpringBoard.app/SpringBoard";
@@ -105,6 +107,23 @@ int haoge_springtwelve_powerHelperMain(int argc, char *argv[]) {
     }
     if (!haoge_springtwelve_parentMatches(parent, parentPath)) {
         return HaogeSpringTwelvePowerHelperPermission;
+    }
+
+    /* Read-only action returns here; it cannot fall through to signals/reboot.
+     * The shared check immediately above revalidates the exact SpringBoard
+     * parent after elevation, and argc==2 forbids file/path arguments. */
+    if (batteryInfo) {
+        /* Preserve root effective credentials for reads, but restore mobile's
+         * real UID so this action's owning mobile parent can SIGKILL it on the
+         * bounded read deadline. A child with both UIDs root is not killable
+         * by SpringBoard. This never changes either original action. */
+        if (setreuid((uid_t)501, (uid_t)0) != 0 ||
+            getuid() != (uid_t)501 || geteuid() != (uid_t)0 ||
+            getgid() != (gid_t)0 || getegid() != (gid_t)0)
+            return HaogeSpringTwelvePowerHelperElevation;
+        if (!haoge_springtwelve_parentMatches(parent, parentPath))
+            return HaogeSpringTwelvePowerHelperPermission;
+        return haoge_springtwelve_battery_writeSnapshot();
     }
 
     if (restartMotionX) return haoge_springtwelve_restartMotionX(parent, parentPath);

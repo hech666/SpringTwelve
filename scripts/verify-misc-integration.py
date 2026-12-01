@@ -52,5 +52,8 @@ page=(R/'HaogeSpringTwelvePrefs/HaogeSpringTwelveMiscListController.m').read_tex
 assert 'haoge_springtwelve_motionXNeedsServiceRestart(key, previousValue, currentValue)' in page
 assert '"restart-motionx-services"' in page and 'posix_spawn(&pid' in page
 misc=plistlib.loads((R/'HaogeSpringTwelvePrefs/Resources/HaogeSpringTwelveMisc.plist').read_bytes())
-assert all('footerText' not in item for item in misc['items'] if item.get('cell')=='PSGroupCell')
-print('PASS Misc source integration: 2 startup-gated explicit installers; 1 dylib; MRC scoped; install scripts unchanged; v47 saved-only restart and no group footer (not hook/device tests)')
+groups = [item for item in misc['items'] if item.get('cell') == 'PSGroupCell']
+assert all('footerText' not in item for item in groups[:-1])
+assert groups[-1].get('label') == '电池设备信息'
+assert groups[-1].get('footerText') == '长按 0.4 秒显示；未取得数据以“—”显示；CPU 频率为型号静态值。'
+print('PASS Misc source integration: 2 startup-gated explicit installers; 1 dylib; MRC scoped; install scripts unchanged; v47 saved-only restart; legacy groups unchanged; battery footer only (not hook/device tests)')

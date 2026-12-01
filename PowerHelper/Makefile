@@ -5,8 +5,10 @@ THEOS_PACKAGE_SCHEME ?= roothide
 include $(THEOS)/makefiles/common.mk
 
 TOOL_NAME = HaogeSpringTwelvePowerHelper
-HaogeSpringTwelvePowerHelper_FILES = main.c
+HaogeSpringTwelvePowerHelper_FILES = main.c HaogeSpringTwelveBatterySnapshot.m
+HaogeSpringTwelvePowerHelper_FRAMEWORKS = Foundation IOKit
 HaogeSpringTwelvePowerHelper_CFLAGS = -std=c11 -Wall -Wextra -g0 -flto
+HaogeSpringTwelveBatterySnapshot.m_CFLAGS = -fobjc-arc -fobjc-arc-exceptions -fobjc-exceptions -fexceptions
 HaogeSpringTwelvePowerHelper_LDFLAGS = -flto -Wl,-dead_strip
 HaogeSpringTwelvePowerHelper_INSTALL_PATH = /usr/local/libexec
 # Theos uses CODESIGN_FLAGS (not CODE_SIGN_FLAGS); ldid requires -S<plist>.

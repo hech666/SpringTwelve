@@ -62,6 +62,17 @@ def verify_power_package(package, root):
                 'com.apple.private.xpc.launchd.userspace-reboot',
                 'com.apple.private.xpc.launchd.userspace-reboot-now']:
         assert entitlements.get(key) is True, key
+    expected_keys = {'platform-application', 'com.apple.private.security.no-sandbox',
+                     'com.apple.private.xpc.launchd.userspace-reboot',
+                     'com.apple.private.xpc.launchd.userspace-reboot-now'}
+    assert set(entitlements) == expected_keys, 'Power helper entitlements expanded/changed'
+    assert all(entitlements[k] is True for k in expected_keys)
+    helper_bytes = helper.read_bytes()
+    assert b'battery-info\0' in helper_bytes, 'Missing read-only battery action'
+    assert b'Foundation.framework/Foundation' in helper_bytes
+    assert b'IOKit.framework/IOKit' in helper_bytes
+    assert b'/var/MobileSoftwareUpdate/Hardware/Battery/Library/Preferences/com.apple.batteryhealthdata.plist' in helper_bytes
+    assert b'MUtoolSIMHelper' not in helper_bytes, 'Original helper must never be executed'
     print('Power helper ownership, setuid mode and dedicated entitlements PASS')
 
 if __name__ == '__main__':

@@ -10,6 +10,7 @@
 #import <signal.h>
 #import <errno.h>
 #import <unistd.h>
+#import <math.h>
 
 static BOOL HaogeSpringTwelveMotionXRestartInFlight;
 
@@ -51,6 +52,26 @@ static int haoge_springtwelve_restartMotionXServices(void) {
 @implementation HaogeSpringTwelveMiscListController
 - (NSString *)haoge_springtwelve_specifierPlistName {
     return @"HaogeSpringTwelveMisc";
+}
+
+- (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
+    NSString *key = [specifier propertyForKey:@"key"];
+    if ([key isEqualToString:@"batteryInfoDuration"] ||
+        [key isEqualToString:@"batteryInfoFastChargeWatts"]) {
+        BOOL duration = [key isEqualToString:@"batteryInfoDuration"];
+        double minimum = duration ? 1.0 : 5.0;
+        double maximum = duration ? 30.0 : 100.0;
+        double step = duration ? 1.0 : 5.0;
+        double fallback = duration ? 8.0 : 20.0;
+        double raw = [value respondsToSelector:@selector(doubleValue)] ? [value doubleValue] : fallback;
+        if (!isfinite(raw)) raw = fallback;
+        raw = fmin(maximum, fmax(minimum, raw));
+        NSInteger snapped = (NSInteger)(minimum + floor((raw - minimum) / step + 0.5) * step);
+        // Route every write through RootListController; persist an integer NSNumber.
+        [super setPreferenceValue:@(snapped) specifier:specifier];
+        return;
+    }
+    [super setPreferenceValue:value specifier:specifier];
 }
 
 - (void)haoge_springtwelve_didSavePreference:(NSString *)key

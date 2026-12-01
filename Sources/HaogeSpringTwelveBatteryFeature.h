@@ -1,0 +1,8 @@
+#import <Foundation/Foundation.h>
+NS_ASSUME_NONNULL_BEGIN
+FOUNDATION_EXPORT NSDictionary *haoge_springtwelve_battery_privilegedSnapshot(void);
+FOUNDATION_EXPORT BOOL HaogeSpringTwelveBatteryCanPresent(void);
+FOUNDATION_EXPORT void HaogeSpringTwelveBatteryStart(void);
+FOUNDATION_EXPORT void HaogeSpringTwelveBatteryStop(void);
+FOUNDATION_EXPORT void HaogeSpringTwelveBatteryOverlayShow(void);
+NS_ASSUME_NONNULL_END

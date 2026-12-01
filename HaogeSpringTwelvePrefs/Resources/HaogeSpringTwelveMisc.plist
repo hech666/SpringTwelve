@@ -84,6 +84,66 @@
 			<key>default</key>
 			<false/>
 		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>电池设备信息</string>
+			<key>footerText</key>
+			<string>长按 0.4 秒显示；未取得数据以“—”显示；CPU 频率为型号静态值。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>长按电池显示设备信息</string>
+			<key>key</key>
+			<string>batteryInfoEnabled</string>
+			<key>defaults</key>
+			<string>com.haoge.springtwelve</string>
+			<key>default</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>label</key>
+			<string>显示时长</string>
+			<key>key</key>
+			<string>batteryInfoDuration</string>
+			<key>defaults</key>
+			<string>com.haoge.springtwelve</string>
+			<key>default</key>
+			<integer>8</integer>
+			<key>min</key>
+			<integer>1</integer>
+			<key>max</key>
+			<integer>30</integer>
+			<key>step</key>
+			<integer>1</integer>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>label</key>
+			<string>快充判定阈值</string>
+			<key>key</key>
+			<string>batteryInfoFastChargeWatts</string>
+			<key>defaults</key>
+			<string>com.haoge.springtwelve</string>
+			<key>default</key>
+			<integer>20</integer>
+			<key>min</key>
+			<integer>5</integer>
+			<key>max</key>
+			<integer>100</integer>
+			<key>step</key>
+			<integer>5</integer>
+			<key>showValue</key>
+			<true/>
+		</dict>
 	</array>
 </dict>
 </plist>

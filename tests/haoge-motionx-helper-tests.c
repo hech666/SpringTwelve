@@ -15,6 +15,8 @@ static uid_t ruid, euid;
 static gid_t rgid, egid;
 static const char *parentPath;
 static int failure, count, killed[4], rebootCalls, pathChecks[2];
+static int batteryCalls, lookupCalls, listCalls, parentChecks;
+static int haoge_springtwelve_battery_writeSnapshot(void) { batteryCalls++; return failure == 16 ? 78 : 0; }
 static uid_t test_getuid(void) { return ruid; }
 static uid_t test_geteuid(void) { return euid; }
 static gid_t test_getgid(void) { return rgid; }
@@ -23,8 +25,9 @@ static pid_t test_getppid(void) { return 123; }
 static int test_setgroups(size_t n, const gid_t *g) { (void)n; (void)g; return failure == 1 ? -1 : 0; }
 static int test_setgid(gid_t g) { rgid = egid = g; return 0; }
 static int test_setuid(uid_t u) { ruid = euid = u; return 0; }
+static int test_setreuid(uid_t r, uid_t e) { assert(r == 501 && e == 0); if (failure == 17) return -1; ruid = r; euid = e; return 0; }
 static int test_proc_listpids(uint32_t t, uint32_t ti, void *b, int size) {
-    assert(t == 1 && ti == 0);
+    assert(t == 1 && ti == 0); listCalls++;
     if (failure == 2) return -1;
     if (failure == 3) return size;
     if (failure == 4) return 1;
@@ -38,6 +41,7 @@ static int test_proc_name(int pid, void *b, uint32_t size) {
 }
 static int test_proc_pidpath(int pid, void *b, uint32_t size) {
     const char *p = parentPath;
+    if (pid == 123 && ++parentChecks > 1 && failure == 15) p = "/tmp/SpringBoard";
     if (pid != 123) {
         assert(pid == 201 || pid == 202);
         int index = pid == 201 ? 0 : 1;
@@ -58,7 +62,7 @@ static int test_kill(pid_t pid, int sig) {
 }
 static int test_reboot(uint64_t flags, ...) { assert(flags == UINT64_C(0x2000000000000000)); rebootCalls++; return failure == 14 ? -1 : 0; }
 static void *test_dlsym(void *handle, const char *symbol) {
-    (void)handle; assert(strcmp(symbol, "reboot3") == 0);
+    (void)handle; assert(strcmp(symbol, "reboot3") == 0); lookupCalls++;
     return failure == 13 ? NULL : (void *)test_reboot;
 }
 #define HAOGE_SPRINGTWELVE_HELPER_TEST 1
@@ -70,6 +74,7 @@ static void *test_dlsym(void *handle, const char *symbol) {
 #define setgroups test_setgroups
 #define setgid test_setgid
 #define setuid test_setuid
+#define setreuid test_setreuid
 #define proc_listpids test_proc_listpids
 #define proc_name test_proc_name
 #define proc_pidpath test_proc_pidpath
@@ -80,6 +85,7 @@ static void *test_dlsym(void *handle, const char *symbol) {
 static int run(const char *action, const char *parent, int f) {
     ruid = 501; euid = 0; rgid = egid = 501;
     parentPath = parent; failure = f; count = rebootCalls = 0;
+    batteryCalls = lookupCalls = listCalls = parentChecks = 0;
     memset(pathChecks, 0, sizeof(pathChecks));
     char *args[] = {(char *)"helper", (char *)action, NULL};
     return haoge_springtwelve_powerHelperMain(2, args);
@@ -106,6 +112,21 @@ int main(void) {
     char *args[] = {(char *)"helper", (char *)a, NULL};
     assert(haoge_springtwelve_powerHelperMain(2, args) == 77);
     assert(haoge_springtwelve_powerHelperMain(0, NULL) == 64);
-    puts("PASS actual helper with mocked OS: fixed service order, path filtering/recheck, failure handling, caller isolation, unchanged reboot flags; no real signals");
+    assert(run("battery-info", sb, 0) == 0);
+    assert(batteryCalls == 1 && parentChecks == 3 && ruid == 501 && euid == 0 && count == 0 && rebootCalls == 0 && lookupCalls == 0 && listCalls == 0);
+    assert(run("battery-info", prefs, 0) == 77 && batteryCalls == 0);
+    assert(run("battery-info", "/tmp/SpringBoard", 0) == 77 && batteryCalls == 0);
+    assert(run("battery-info", sb, 1) == 78 && batteryCalls == 0);
+    assert(run("battery-info", sb, 17) == 78 && batteryCalls == 0);
+    assert(run("battery-info", sb, 15) == 77 && batteryCalls == 0);
+    assert(run("battery-info", sb, 16) == 78 && batteryCalls == 1 && lookupCalls == 0 && listCalls == 0 && count == 0);
+    char *batteryArgs[] = {(char *)"helper", (char *)"battery-info", (char *)"extra", NULL};
+    assert(haoge_springtwelve_powerHelperMain(1, batteryArgs) == 64);
+    assert(haoge_springtwelve_powerHelperMain(3, batteryArgs) == 64);
+    (void)run("battery-info", sb, 0); batteryCalls = 0; ruid = 0;
+    assert(haoge_springtwelve_powerHelperMain(2, batteryArgs) == 77 && batteryCalls == 0);
+    ruid = 501; euid = 501;
+    assert(haoge_springtwelve_powerHelperMain(2, batteryArgs) == 77 && batteryCalls == 0);
+    puts("PASS actual helper with mocked OS: unchanged original actions; battery-info exact argc, mobile/euid0 and exact SB authorization, post-elevation recheck, no signals/process enumeration/reboot lookup; no real signals");
     return 0;
 }

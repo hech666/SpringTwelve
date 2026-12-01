@@ -12,7 +12,19 @@ assert re.findall(r'^TWEAK_NAME\s*=\s*(.+)',mk,re.M)==['HaogeSpringTwelve']
 assert '$(wildcard Hooks/*.xm Sources/*.m Sources/*.mm)' in mk
 keys=('suppressBatteryServiceWarnings','suppressSoftwareUpdatePrompt','suppressActivationPrompt')
 contract=json.loads((R/'scripts/preferences-contract.json').read_text())
-assert len(contract)==37
+resource_dir = R/'HaogeSpringTwelvePrefs/Resources'
+source_items = [item for path in resource_dir.glob('*.plist')
+                for item in plistlib.loads(path.read_bytes()).get('items', [])
+                if item.get('key')]
+source_switches = {item['key'] for item in source_items if item.get('cell') == 'PSSwitchCell'}
+contract_switches = {key for key, value in contract.items() if value.get('cell') == 'PSSwitchCell'}
+assert source_switches == contract_switches
+legacy_switches = source_switches - {'batteryInfoEnabled'}
+assert len(legacy_switches) == 37
+assert len(source_switches) == len(legacy_switches) + 1
+assert contract['batteryInfoEnabled']=={'cell':'PSSwitchCell','defaults':'com.haoge.springtwelve','default':False}
+assert contract['batteryInfoDuration']=={'cell':'PSSliderCell','defaults':'com.haoge.springtwelve','default':8,'min':1,'max':30,'step':1}
+assert contract['batteryInfoFastChargeWatts']=={'cell':'PSSliderCell','defaults':'com.haoge.springtwelve','default':20,'min':5,'max':100,'step':5}
 assert contract['haoge_springtwelve_voipRecordingEnabled']=={'cell':'PSSwitchCell','defaults':'com.haoge.springtwelve','default':False}
 for key in keys:
     assert contract[key]=={'cell':'PSSwitchCell','defaults':'com.haoge.springtwelve','default':False}
