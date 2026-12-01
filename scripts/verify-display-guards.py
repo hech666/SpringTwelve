@@ -12,7 +12,8 @@ assert re.findall(r'^TWEAK_NAME\s*=\s*(.+)',mk,re.M)==['HaogeSpringTwelve']
 assert '$(wildcard Hooks/*.xm Sources/*.m Sources/*.mm)' in mk
 keys=('suppressBatteryServiceWarnings','suppressSoftwareUpdatePrompt','suppressActivationPrompt')
 contract=json.loads((R/'scripts/preferences-contract.json').read_text())
-assert len(contract)==36
+assert len(contract)==37
+assert contract['haoge_springtwelve_voipRecordingEnabled']=={'cell':'PSSwitchCell','defaults':'com.haoge.springtwelve','default':False}
 for key in keys:
     assert contract[key]=={'cell':'PSSwitchCell','defaults':'com.haoge.springtwelve','default':False}
 guard=(R/'Sources/HaogeSpringTwelveSettingsGuards.m').read_text()

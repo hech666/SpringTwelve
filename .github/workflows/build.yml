@@ -73,11 +73,13 @@ jobs:
             xcrun clang "$OPT" -fobjc-arc -fblocks -fobjc-exceptions -Wall -Wextra -Werror -framework Foundation tests/haoge-settings-guards-tests.m -o "$RUNNER_TEMP/haoge-settings-guards-tests"
             "$RUNNER_TEMP/haoge-settings-guards-tests"
           done
-      - name: Compare baseline and compact guards with Os and Oz
+      - name: Build arm64e RootHide package
         shell: bash
+        env:
+          HAOGE_SPRINGTWELVE_GUARD_OPT: s
         run: |
           set -euo pipefail
-          PACKAGE_VERSION="5.2.0-${GITHUB_RUN_NUMBER}" python3 scripts/compare-guard-size.py
+          PACKAGE_VERSION="5.2.0-${GITHUB_RUN_NUMBER}" sh build.sh roothide
       - name: Verify package
         shell: bash
         run: |
