@@ -118,9 +118,7 @@ static void haoge_springtwelve_battery_requestSample(NSUInteger generation) {
     dispatch_async(haoge_springtwelve_battery_sampleQueue, ^{
         @autoreleasepool {
             NSDictionary *raw = haoge_springtwelve_battery_privilegedSnapshot();
-            HaogeSpringTwelveBatteryInfoSnapshot *snapshot = raw
-                ? HaogeSpringTwelveBatteryInfoSnapshotFromDictionary(raw)
-                : HaogeSpringTwelveBatteryInfoCollectLocal(nil);
+            HaogeSpringTwelveBatteryInfoSnapshot *snapshot = HaogeSpringTwelveBatteryInfoSnapshotFromDictionary(raw);
             dispatch_async(dispatch_get_main_queue(), ^{
                 haoge_springtwelve_battery_sampling = NO;
                 if (generation != haoge_springtwelve_battery_generation) return;

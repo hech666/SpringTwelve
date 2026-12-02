@@ -27,7 +27,7 @@ Sources/HaogeSpringTwelveSettingsGuards.m_CFLAGS += -fobjc-arc-exceptions -fobjc
 Sources/HaogeSpringTwelveActivation.m_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra -Werror -O$(HAOGE_SPRINGTWELVE_GUARD_OPT)
 # The battery device-info module remains inside this same injection target.
 $(foreach source,$(wildcard Sources/HaogeSpringTwelveBattery*.m),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra -Werror))
-HaogeSpringTwelve_FRAMEWORKS = UIKit QuartzCore CoreGraphics CoreFoundation Foundation AVFoundation CoreTelephony Contacts CallKit CoreMedia IOKit
+HaogeSpringTwelve_FRAMEWORKS = UIKit QuartzCore CoreGraphics CoreFoundation Foundation AVFoundation CoreTelephony Contacts CallKit CoreMedia
 HaogeSpringTwelve_LIBRARIES = substrate
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
   HaogeSpringTwelve_LIBRARIES += roothide

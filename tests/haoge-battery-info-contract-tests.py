@@ -8,15 +8,9 @@ import sys
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Sources/HaogeSpringTwelveBatteryInfo.m').read_text()
 header = (root / 'Sources/HaogeSpringTwelveBatteryInfo.h').read_text()
-expected = {
-    'designCapacityMAh', 'fullChargeCapacityMAh', 'nominalChargeCapacityMAh',
-    'currentCapacityMAh', 'currentMA', 'instantAmperage', 'voltageV',
-    'temperatureC', 'cycleCount', 'healthPercent',
-    'adapterWatts', 'chargingType', 'batteryStateFull', 'batteryPowerW',
-    'batteryPercent',
-}
-keys = re.findall(r'v\[@"([^"]+)"\]\s*=', source)
-assert len(keys) == len(expected) and set(keys) == expected, keys
+values=source.split('s.values=@{',1)[1].split('};',1)[0]
+assert set(re.findall(r'@"([^"]+)":',values))=={'currentMA','batteryPowerW','batteryPercent'}
+assert source.count('    row(@"')==12
 assert 'fabs(' not in source and 'fabs (' not in source
 assert 'voltage ? voltage.doubleValue : NAN' in source
 assert 'amperage ? amperage.doubleValue : NAN' in source
@@ -25,41 +19,27 @@ assert 'HaogeSpringTwelveBatteryPercent);' in source
 assert 'HaogeSpringTwelveBatteryTemperatureC);' in source
 assert source.count('HaogeSpringTwelveBatteryPositiveCapacityMAh);') == 3
 assert source.count('HaogeSpringTwelveBatteryCapacityMAh);') == 1
-assert 'v[@"currentMA"]=HaogeSpringTwelveBatteryOrNull(amperage);' in source
-assert 'v[@"instantAmperage"]=HaogeSpringTwelveBatteryOrNull(amperage);' in source
+assert '@"currentMA":HaogeSpringTwelveBatteryOrNull(amperage)' in source
 assert 'row(@"适配器额定功率",' in source
 assert 'row(@"电池充电功率",' not in source
 assert 'CFBooleanGetTypeID()' in source
 assert 'scanner.isAtEnd && isfinite(number)' in source
-assert 'instantAmperage' in header and 'NSNull' in header
 code = re.sub(r'/\*.*?\*/|//[^\n]*', '', source, flags=re.S)
 assert not re.search(r'\b(system|popen|posix_spawn|execv|execve)\s*\(', code)
 assert '@"未知"' not in source
 assert 'row(@"当前充电状态",@"—");' in source
 assert 'row(@"电池充电类型",type ?: @"—");' in source
 assert 'if (detail) type=type ?' in source
-local = source.split('/* Local fallback has the same narrow collection boundary', 1)[1]
-assert 'IORegistryEntryCreateCFProperties' not in source
-assert local.count('IORegistryEntryCreateCFProperty(') == 1
-assert 'addEntriesFromDictionary:' not in local
-assert '(void)healthPath;' in local
-assert not re.search(r'dictionaryWithContentsOfFile|dataWithContentsOfFile|NSFileHandle|NSInputStream|\b(?:open|fopen|read|pread)\s*\(', re.sub(r'/\*.*?\*/|//[^\n]*', '', local, flags=re.S))
-assert '/var/MobileSoftwareUpdate/' not in source
-assert 'filtered[key]=value;' in local
-assert '[value length]>256' in local
-assert 'NSCharacterSet.controlCharacterSet' in local
-root_numbers = re.search(r'numberKeys=@\[(.*?)\];', local, re.S).group(1)
-root_texts = re.search(r'textKeys=@\[(.*?)\];', local, re.S).group(1)
-assert set(re.findall(r'@"([^"]+)"', root_numbers)) == {
-    'AppleRawDesignCapacity','DesignCapacity','AppleRawMaxCapacity','MaxCapacity',
-    'NominalChargeCapacity','AppleRawCurrentCapacity','CurrentCapacity',
-    'InstantAmperage','Amperage','Voltage','Temperature','CycleCount','batteryDataCycleCount'}
-assert set(re.findall(r'@"([^"]+)"', root_texts)) == {'adapterType'}
-assert not {'SerialNumber','BatterySerialNumber','UDID','UniqueDeviceID','DeviceName','AdapterID'} & set(re.findall(r'@"([^"]+)"', local))
-assert 'HaogeSpringTwelveBatteryLocalProperty(service,@"BatteryData")' in local
-assert 'HaogeSpringTwelveBatteryLocalProperty(service,@"AdapterDetails")' in local
-print('PASS static local privacy: named-property reads, filtered nested scalars, no identifiers/file reads, dash-only missing rows')
-print('PASS static Info contract: 15 stable keys, signed power, shared policies, no helper execution')
+feature=(root/'Sources/HaogeSpringTwelveBatteryFeature.m').read_text()
+assert 'haoge_springtwelve_battery_privilegedSnapshot()' in feature
+assert 'HaogeSpringTwelveBatteryInfoSnapshotFromDictionary(raw)' in feature
+for text in (source,header,feature):
+    assert 'InfoCollectLocal' not in text
+for forbidden in ('IORegistry','IOService','IOKit','SnapshotFromJSON','limitations','batteryStateFull','s.raw'):
+    assert forbidden not in source+header
+assert 'CoreMedia IOKit' not in (root/'Makefile').read_text()
+assert 'row(@"当前充电状态",@"—");' in source
+print('PASS helper-only parser: 12 rows, 3 consumed values, no local collector or duplicate JSON entry')
 if len(sys.argv) == 2:
     data = Path(sys.argv[1]).read_bytes()
     magic, cpu, subtype, filetype = struct.unpack_from('<IIII', data)
