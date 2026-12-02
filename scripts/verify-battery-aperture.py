@@ -12,6 +12,7 @@ checks={
  'provides native content view':'providedView' in s,
  'implements six content provider getters':all(x in s for x in ('actionContentViewProvider','leadingContentViewProvider','minimalContentViewProvider','primaryContentViewProvider','secondaryContentViewProvider','trailingContentViewProvider')),
  'invalidates returned assertion':'invalidateWithReason:' in s and 'addInvalidationBlock:' in s,
+ 'system invalidation clears only the matching owned assertion':'if (expired && w.haoge_springtwelve_battery_assertion==expired)' in s and 'w.haoge_springtwelve_battery_assertion=nil;\n                        [w haoge_springtwelve_battery_finish:YES];' in s,
  'does not construct or show UIWindow':'UIWindow' not in s and 'makeKeyAndVisible' not in s,
  'does not draw a black imitation':'UIColor.blackColor' not in s and 'cornerRadius' not in s,
 }

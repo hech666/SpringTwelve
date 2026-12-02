@@ -96,7 +96,14 @@ static Class haoge_springtwelve_battery_elementClass(Class base) {
         if ([a respondsToSelector:NSSelectorFromString(@"addInvalidationBlock:")]) {
             __weak typeof(self) w=self; __weak id wa=a;
             ((void(*)(id,SEL,dispatch_block_t))objc_msgSend)(a,NSSelectorFromString(@"addInvalidationBlock:"),^{
-                dispatch_async(dispatch_get_main_queue(),^{ if (w.haoge_springtwelve_battery_assertion==wa) [w haoge_springtwelve_battery_finish:YES]; });
+                dispatch_async(dispatch_get_main_queue(),^{
+                    id expired=wa;
+                    if (expired && w.haoge_springtwelve_battery_assertion==expired) {
+                        // The system already invalidated it; finish local state only.
+                        w.haoge_springtwelve_battery_assertion=nil;
+                        [w haoge_springtwelve_battery_finish:YES];
+                    }
+                });
             });
         }
         if (duration) [self haoge_springtwelve_battery_setDismissAfter:duration.doubleValue];
