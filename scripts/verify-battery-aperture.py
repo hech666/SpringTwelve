@@ -4,6 +4,9 @@ root=Path(__file__).resolve().parents[1]
 p=root/'Sources/HaogeSpringTwelveBatteryOverlay.m'; s=p.read_text()
 checks={
  'uses native SystemAperture base':'SBSystemApertureProvidedContentElement' in s,
+ 'resolves private base without a static superclass import':'NSClassFromString(@"SBSystemApertureProvidedContentElement")' in s and 'objc_allocateClassPair(base,' in s and 'objc_registerClassPair(cls)' in s and ': SBSystemApertureProvidedContentElement' not in s,
+ 'uses two-object system initializer':'initWithIdentifier:self contentProvider:self]' in s and 'contentProvider:self client:' not in s,
+ 'checks runtime subclass constructor':'instancesRespondToSelector:@selector(initWithIdentifier:contentProvider:)' in s and 'class_getSuperclass(existing)==base' in s,
  'uses main-display controller getter':'systemApertureControllerForMainDisplay' in s,
  'registers owned content element':'registerElement:' in s,
  'provides native content view':'providedView' in s,
