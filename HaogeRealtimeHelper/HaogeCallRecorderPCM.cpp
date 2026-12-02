@@ -5,8 +5,17 @@
 namespace HaogeCallRecorder {
 namespace {
 constexpr uint64_t MaxStartupDiscard=11025;
-constexpr int StartupWindowBlocks=3;
+constexpr unsigned StartupMinSamples=4;
+constexpr uint64_t StartupMinCoverage=8192;
 constexpr double SampleTolerance=1.1;
+// The 88-frame cadence check was too sensitive to queue timestamp jitter.  These
+// bounds are supervision only: sampleTime still controls every logical advance.
+constexpr double StartupMaxMAD=512.;
+constexpr double StartupMaxOffsetSpread=2048.;
+constexpr double HostJumpLimit=4096.;
+constexpr double HostMaxDeviation=4096.;
+constexpr double PersistentOffsetLimit=512.;
+constexpr uint64_t PersistentOffsetDwell=4410;
 }
 bool Encoder::initialize(){
     lame=lame_init();
@@ -18,9 +27,23 @@ bool Encoder::initialize(){
 bool Encoder::prepareStartup(bool ended){
     Ring *rings[2]={&a,&b};
     const Block *items[2][Slots]={{nullptr}};
-    int64_t mapped[2][Slots]={{0}};
     uint64_t depth[2]={0,0},samples[2]={0,0};
-    int stableAt[2]={-1,-1};
+
+    auto weightedMedian=[](double *values,const uint32_t *weights,unsigned n)->double{
+        struct Item{double value;uint32_t weight;};
+        Item v[Slots];uint64_t total=0;
+        for(unsigned i=0;i<n;i++){v[i]={values[i],weights[i]};total+=weights[i];}
+        std::sort(v,v+n,[](const Item &x,const Item &y){return x.value<y.value;});
+        uint64_t acc=0;
+        for(unsigned i=0;i<n;i++){acc+=v[i].weight;if(acc*2>=total)return v[i].value;}
+        return v[n-1].value;
+    };
+    auto logStartupScan=[&](const char *reason){
+        for(unsigned s=0;s<2;s++){
+            fprintf(stderr,"[HaogeCallRecorderPCM] startup scan reason=%s stream=%u blocks=%llu frames=%llu\n",
+                reason,s,(unsigned long long)depth[s],(unsigned long long)samples[s]);
+        }
+    };
 
     for(unsigned s=0;s<2;s++){
         depth[s]=rings[s]->available();
@@ -29,7 +52,6 @@ bool Encoder::prepareStartup(bool ended){
             items[s][i]=rings[s]->peekAt(i);
             if(!items[s][i]){depth[s]=i;break;}
             const Block *p=items[s][i];
-            mapped[s][i]=llround(p->hostSeconds*Rate);
             samples[s]+=p->count;
             if(i){
                 const Block *prev=items[s][i-1];
@@ -38,90 +60,86 @@ bool Encoder::prepareStartup(bool ended){
                     fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity stream=%u kind=startup-sample expected=%.3f actual=%.3f delta=%.3f\n",s,prev->sampleTime+prev->count,p->sampleTime,sampleDelta);
                     failure=31;return false;
                 }
-                int64_t hostStep=mapped[s][i]-mapped[s][i-1];
-                int64_t residual=hostStep-(int64_t)prev->count;
-                if(hostStep<=0 || llabs(residual)>(int64_t)MaxStartupDiscard){
-                    fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity stream=%u kind=startup-host-step frames=%lld residual=%lld\n",s,(long long)hostStep,(long long)residual);
+                // A single very large host jump is never explained by ordinary
+                // queue jitter.  Smaller cadence changes are intentionally kept
+                // for robust estimation instead of being treated as gaps.
+                double hostStep=(p->hostSeconds-prev->hostSeconds)*Rate;
+                double hostResidual=hostStep-(double)prev->count;
+                if(!std::isfinite(hostStep) || fabs(hostResidual)>HostJumpLimit){
+                    fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity stream=%u kind=startup-host-jump frames=%.0f residual=%.0f\n",s,hostStep,hostResidual);
                     failure=31;return false;
                 }
             }
         }
-        // startup anchor. Every cadence residual must itself stay within 88 frames;
-        // a constant large residual is not a stable window.
-        for(uint64_t i=0;i+StartupWindowBlocks<=depth[s];i++){
-            int64_t r1=(mapped[s][i+1]-mapped[s][i])-(int64_t)items[s][i]->count;
-            int64_t r2=(mapped[s][i+2]-mapped[s][i+1])-(int64_t)items[s][i+1]->count;
-            if(mapped[s][i+1]>mapped[s][i] && mapped[s][i+2]>mapped[s][i+1] &&
-               llabs(r1)<=88 && llabs(r2)<=88){
-                stableAt[s]=(int)i;break;
-            }
-        }
     }
 
-    // Failure-only diagnostics: report timing/cadence aggregates, never PCM samples
-    // or absolute host-clock values. Keep this out of all successful-path logs.
-    auto logStartupScan=[&](const char *reason){
-        for(unsigned s=0;s<2;s++){
-            int64_t minResidual=0,maxResidual=0,bestWindow=0;
-            bool haveResidual=false,haveWindow=false;
-            uint64_t stableWindows=0;
-            for(uint64_t i=1;i<depth[s];i++){
-                int64_t residual=(mapped[s][i]-mapped[s][i-1])-(int64_t)items[s][i-1]->count;
-                if(!haveResidual){minResidual=maxResidual=residual;haveResidual=true;}
-                else{minResidual=std::min(minResidual,residual);maxResidual=std::max(maxResidual,residual);}
-            }
-            for(uint64_t i=0;i+StartupWindowBlocks<=depth[s];i++){
-                int64_t r1=(mapped[s][i+1]-mapped[s][i])-(int64_t)items[s][i]->count;
-                int64_t r2=(mapped[s][i+2]-mapped[s][i+1])-(int64_t)items[s][i+1]->count;
-                int64_t score=std::max(llabs(r1),llabs(r2));
-                if(!haveWindow || score<bestWindow){bestWindow=score;haveWindow=true;}
-                if(score<=88)stableWindows++;
-            }
-            fprintf(stderr,"[HaogeCallRecorderPCM] startup scan reason=%s stream=%u blocks=%llu frames=%llu stableAt=%d stableWindows=%llu best3MaxAbsResidual=%lld cadenceResidual=%lld..%lld\n",
-                reason,s,(unsigned long long)depth[s],(unsigned long long)samples[s],stableAt[s],
-                (unsigned long long)stableWindows,(long long)(haveWindow?bestWindow:-1),
-                (long long)(haveResidual?minResidual:0),(long long)(haveResidual?maxResidual:0));
-        }
-    };
-
-    if(ended && depth[0]==0 && depth[1]==0){logStartupScan("empty-on-stop");return false;} // finish() retains the empty-recording error 37.
+    if(ended && depth[0]==0 && depth[1]==0){logStartupScan("empty-on-stop");return false;}
     if(ended && ((depth[0]==0)!=(depth[1]==0))){
         logStartupScan("missing-track-on-stop");
         unsigned s=depth[0]?0:1;Ring &r=*rings[s];const Block *p=nullptr;
         while((p=r.peek())){trailing+=p->count;r.pop();if(trailing>4410){failure=32;return false;}}
         return false;
     }
-    if(stableAt[0]<0 || stableAt[1]<0){
-        if(ended){logStartupScan("ended");failure=51;fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=insufficient-stable-window blocks=%llu/%llu\n",(unsigned long long)depth[0],(unsigned long long)depth[1]);return false;}
-        // Allow enough lookahead to prove a window whose first frame is still
-        // inside the per-lane 250ms discard budget; never wait unboundedly.
-        for(unsigned s=0;s<2;s++)if(samples[s]>MaxStartupDiscard+2ull*BlockFrames){
-            failure=34;logStartupScan("lookahead-exhausted");fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=discard-limit stream=%u frames=%llu\n",s,(unsigned long long)samples[s]);return false;
+
+    double estimate[2]={0,0};
+    bool usable[2]={true,true};
+    unsigned anchorCount[2]={0,0};uint64_t anchorCoverage[2]={0,0};
+    for(unsigned s=0;s<2;s++){
+        if(depth[s]<StartupMinSamples || samples[s]<StartupMinCoverage){usable[s]=false;continue;}
+        // Both lanes use the same minimum logical-media horizon, independent
+        // of callback cadence or block size. A callback contributes in
+        // proportion to its covered frames, not as one vote per callback.
+        unsigned n=0;uint64_t covered=0;uint32_t weights[Slots];
+        double offsets[Slots],deviations[Slots];
+        while(n<depth[s] && covered<StartupMinCoverage){
+            weights[n]=(uint32_t)std::min<uint64_t>(items[s][n]->count,StartupMinCoverage-covered);covered+=weights[n];
+            offsets[n]=items[s][n]->hostSeconds*Rate-items[s][n]->sampleTime;n++;
         }
+        anchorCount[s]=n;anchorCoverage[s]=covered;
+        estimate[s]=weightedMedian(offsets,weights,n);
+        for(unsigned i=0;i<n;i++)deviations[i]=fabs(offsets[i]-estimate[s]);
+        double mad=weightedMedian(deviations,weights,n),spread=0;
+        for(unsigned i=0;i<n;i++)spread=std::max(spread,deviations[i]);
+        if(mad>StartupMaxMAD || spread>StartupMaxOffsetSpread){
+            fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=untrustworthy-host-anchor stream=%u samples=%u coverage=%llu mad=%.0f spread=%.0f\n",s,n,(unsigned long long)covered,mad,spread);
+            failure=31;return false;
+        }
+    }
+    if(!usable[0] || !usable[1]){
+        if(ended){logStartupScan("insufficient-anchor-coverage");failure=51;return false;}
+        for(unsigned s=0;s<2;s++)if(samples[s]>MaxStartupDiscard+2ull*BlockFrames){
+            failure=34;logStartupScan("lookahead-exhausted");
+            fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=discard-limit stream=%u frames=%llu\n",s,(unsigned long long)samples[s]);return false;
+        }
+        // A full ring without enough media coverage cannot produce a trustworthy
+        // anchor; do not spin or wait beyond the existing ring/watchdog bounds.
+        for(unsigned s=0;s<2;s++)if(depth[s]>=Slots){failure=34;logStartupScan("anchor-ring-full");return false;}
         return false;
     }
 
-    int64_t anchor[2]={mapped[0][stableAt[0]],mapped[1][stableAt[1]]};
-    int64_t target=std::max(anchor[0],anchor[1]);
+    // Anchor each local sample-time origin to its own robust host estimate.
+    // The target is a host-frame position, never a host cadence increment.
+    int64_t first[2];
+    for(unsigned s=0;s<2;s++)first[s]=llround(items[s][0]->sampleTime+estimate[s]);
+    int64_t target=std::max(first[0],first[1]);
     uint64_t discard[2]={0,0};
     for(unsigned s=0;s<2;s++){
-        uint64_t prefix=0;for(int i=0;i<stableAt[s];i++)prefix+=items[s][i]->count;
-        int64_t offset=target-anchor[s];
-        if(offset<0){failure=31;return false;}
-        discard[s]=prefix+(uint64_t)offset;
-        if(discard[s]>MaxStartupDiscard){
-            failure=34;logStartupScan("discard-over-budget");fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=discard-limit stream=%u frames=%llu max=%llu\n",s,(unsigned long long)discard[s],(unsigned long long)MaxStartupDiscard);return false;
+        int64_t displacement=target-first[s];
+        if(displacement<0 || displacement>(int64_t)MaxStartupDiscard){
+            failure=34;logStartupScan("discard-over-budget");
+            fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=discard-limit stream=%u frames=%lld max=%llu\n",s,(long long)displacement,(unsigned long long)MaxStartupDiscard);
+            return false;
         }
+        uint64_t prefix=0;int i=0;
+        while(i<(int)depth[s] && prefix+(uint64_t)items[s][i]->count<=(uint64_t)displacement){
+            prefix+=items[s][i]->count;i++;
+        }
+        discard[s]=displacement;
         if(discard[s]>=samples[s]){
             if(ended){failure=51;fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=anchor-not-buffered stream=%u\n",s);return false;}
             return false;
         }
-        // Bound candidate displacement from each lane's first host stamp too;
-        // stable cadence must not legitimize a huge startup timestamp jump.
-        int64_t hostOffset=(anchor[s]-mapped[s][0])-(int64_t)prefix;
-        if(llabs(hostOffset)>(int64_t)MaxStartupDiscard){
-            failure=31;fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity stream=%u kind=startup-host-offset frames=%lld\n",s,(long long)hostOffset);return false;
-        }
+        anchorOffset[s]=estimate[s];
     }
 
     for(unsigned s=0;s<2;s++){
@@ -134,25 +152,58 @@ bool Encoder::prepareStartup(bool ended){
         startupDiscard[s]=discard[s];leadingPerStream[s]=discard[s];leading+=discard[s];
     }
     startupReady=true;
-    fprintf(stderr,"[HaogeCallRecorderPCM] startup stable-window=3 discarded down=%llu up=%llu frames\n",(unsigned long long)startupDiscard[0],(unsigned long long)startupDiscard[1]);
+    fprintf(stderr,"[HaogeCallRecorderPCM] startup sync=sampleTime-v3 anchor-samples=%u/%u coverage=%llu/%llu discarded down=%llu up=%llu frames\n",anchorCount[0],anchorCount[1],(unsigned long long)anchorCoverage[0],(unsigned long long)anchorCoverage[1],(unsigned long long)startupDiscard[0],(unsigned long long)startupDiscard[1]);
     return true;
 }
 bool Encoder::load(unsigned s){
     if(block[s])return true;
     Ring &ring=s?b:a;const Block *p=ring.peek();if(!p)return false;
-    int64_t mapped=llround(p->hostSeconds*Rate);
+    const int64_t sampleMapped=llround(p->sampleTime+anchorOffset[s]);
+    const double currentHostOffset=p->hostSeconds*Rate-p->sampleTime;
+    if(!std::isfinite(currentHostOffset)){
+        failure=31;return false;
+    }
     if(seen[s]){
-        // SampleTime is local to THIS queue only. HostTime anchors both queues.
-        // Reject gaps and drift; do not silently resample or synthesize missing audio.
-        drift[s]=(double)(mapped-expected[s]);
         const double sampleDelta=fabs(p->sampleTime-nextSample[s]);
-        const double driftDelta=fabs(drift[s]-previousDrift[s]);
-        if(sampleDelta>SampleTolerance){fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity stream=%u kind=sample expected=%.3f actual=%.3f delta=%.3f\n",s,nextSample[s],p->sampleTime,sampleDelta);failure=31;return false;}
-        if(driftDelta>88){fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity stream=%u kind=host-drift previous=%.3f current=%.3f delta=%.3f frames\n",s,previousDrift[s],drift[s],driftDelta);failure=31;return false;}
-        previousDrift[s]=drift[s];
+        if(sampleDelta>SampleTolerance){
+            fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity stream=%u kind=sample expected=%.3f actual=%.3f delta=%.3f\n",s,nextSample[s],p->sampleTime,sampleDelta);
+            failure=31;return false;
+        }
+        // sampleTime is the logical clock.  A rounded projection is only a
+        // continuity guard; it must never advance or trim the PCM cursor.
+        if(llabs(sampleMapped-expected[s])>1){
+            fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity stream=%u kind=sample-frame expected=%lld actual=%lld\n",s,(long long)expected[s],(long long)sampleMapped);
+            failure=31;return false;
+        }
         start[s]=expected[s];
-    }else{start[s]=mapped;seen[s]=true;cursor[s]=initialCursor[s];initialCursor[s]=0;}
-    expected[s]=start[s]+p->count;nextSample[s]=p->sampleTime+p->count;
+    }else{
+        start[s]=sampleMapped;seen[s]=true;cursor[s]=initialCursor[s];initialCursor[s]=0;
+    }
+
+    if(hostSeen[s]){
+        double delta=currentHostOffset-previousHostOffset[s];
+        if(fabs(delta)>HostJumpLimit || fabs(currentHostOffset-anchorOffset[s])>HostMaxDeviation){
+            fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity stream=%u kind=host-drift delta=%.0f offset=%.0f\n",s,delta,currentHostOffset-anchorOffset[s]);
+            failure=31;return false;
+        }
+        // A bounded timestamp excursion is tolerated.  Only an offset that
+        // remains outside the envelope for media time (not callback count) is
+        // rejected, so 256-frame and 4096-frame queues have the same policy.
+        const double offset=currentHostOffset-anchorOffset[s];
+        const double previous=previousHostOffset[s]-anchorOffset[s];
+        if(fabs(offset)>PersistentOffsetLimit && fabs(previous)>PersistentOffsetLimit && offset*previous>0)
+            hostExcessFrames[s]+=(uint64_t)llround(p->sampleTime-previousHostSample[s]);
+        else hostExcessFrames[s]=0;
+        if(hostExcessFrames[s]>=PersistentOffsetDwell){
+            fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity stream=%u kind=persistent-host-offset frames=%.0f dwell=%llu\n",s,fabs(offset),(unsigned long long)hostExcessFrames[s]);
+            failure=31;return false;
+        }
+    }
+    previousHostOffset[s]=currentHostOffset;previousHostSample[s]=p->sampleTime;
+    hostSeen[s]=true;
+    drift[s]=currentHostOffset-anchorOffset[s];
+    const int64_t logicalEnd=start[s]+p->count;
+    expected[s]=logicalEnd;nextSample[s]=p->sampleTime+p->count;
     block[s]=p;return true;
 }
 void Encoder::consume(unsigned s,unsigned n){
@@ -183,9 +234,24 @@ int Encoder::pump(bool ended){
         leadingPerStream[s]+=n;leading+=n;
         consume(s,n);return (int)n;
     }
-    if(fabs(drift[0]-drift[1])>88){failure=49;return -1;}
     aligned=true;
     unsigned n=std::min(block[0]->count-cursor[0],block[1]->count-cursor[1]);
+    // Both observations are projected onto this SAME paired-media interval:
+    // hostOffset is held across the originating PCM block, not compared once
+    // per callback.  A stale stamp can cover at most BlockFrames (<100 ms), so
+    // it cannot alone prove the 100 ms dwell. Unequal blocks and partial trims
+    // still contribute exactly n paired frames, without requiring coincident
+    // callback boundaries or counting one observation repeatedly as new proof.
+    const double cross=drift[0]-drift[1];
+    if(fabs(cross)>PersistentOffsetLimit){
+        if(cross*previousCrossDrift<=0)crossExcessFrames=0;
+        crossExcessFrames+=n;
+    }else crossExcessFrames=0;
+    previousCrossDrift=cross;
+    if(crossExcessFrames>=PersistentOffsetDwell){
+        fprintf(stderr,"[HaogeCallRecorderPCM] discontinuity kind=persistent-cross-host-offset frames=%.0f dwell=%llu\n",cross,(unsigned long long)crossExcessFrames);
+        failure=49;return -1;
+    }
     for(unsigned i=0;i<n;i++){
         float vals[2]={0,0};
         for(unsigned s=0;s<2;s++){
@@ -196,6 +262,7 @@ int Encoder::pump(bool ended){
         }
         left[i]=vals[0];right[i]=vals[1];
     }
+    if(observer)observer(left,right,n,observerContext);
     int bytes=lame_encode_buffer_ieee_float(lame,left,right,(int)n,mp3,sizeof(mp3));
     if(bytes<0 || fwrite(mp3,1,(size_t)bytes,file)!=(size_t)bytes){failure=36;return -1;}
     total+=n;consume(0,n);consume(1,n);return (int)n;

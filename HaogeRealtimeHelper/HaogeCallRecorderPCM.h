@@ -24,7 +24,7 @@ struct Ring {
     bool push(const float *pcm,unsigned n,unsigned ch,double host,double sample) {
         if(producer.test_and_set(std::memory_order_acquire)){ error.store(22);return false; }
         bool ok=false; auto w=write.load(std::memory_order_relaxed);
-        if(!n || n>BlockFrames || !ch || ch>2 || !std::isfinite(host) || !std::isfinite(sample)) error.store(23);
+        if(!blocks || !pcm || !n || n>BlockFrames || !ch || ch>2 || !std::isfinite(host) || !std::isfinite(sample)) error.store(23);
         else if(w-read.load(std::memory_order_acquire)>=Slots) error.store(24);
         else {
             Block &b=blocks[w%Slots]; b.count=n;b.channels=ch;b.hostSeconds=host;b.sampleTime=sample;
@@ -45,16 +45,27 @@ struct Ring {
 };
 class Encoder {
     Ring &a,&b; FILE *file; lame_t lame=nullptr;
+public:
+    // Optional host-test-only observation point. Production callers leave it null;
+    // it runs after lane mixing and before the encoder call, with no allocation.
+    using PairObserver=void (*)(const float *,const float *,unsigned,void *);
+private:
+    PairObserver observer=nullptr; void *observerContext=nullptr;
     const Block *block[2]={nullptr,nullptr}; unsigned cursor[2]={0,0},initialCursor[2]={0,0};
     int64_t start[2]={0,0},expected[2]={0,0}; double nextSample[2]={0,0}; bool seen[2]={false,false};
-    double drift[2]={0,0},previousDrift[2]={0,0};
+    // sampleTime supplies the logical frame cursor; host time only estimates and
+    // supervises the lane relationship.  It is deliberately not used to step PCM.
+    double anchorOffset[2]={0,0},previousHostOffset[2]={0,0},previousHostSample[2]={0,0};
+    bool hostSeen[2]={false,false}; uint64_t hostExcessFrames[2]={0,0};
+    double drift[2]={0,0},previousCrossDrift=0;
+    uint64_t crossExcessFrames=0;
     bool aligned=false,startupReady=false; uint64_t leading=0,trailing=0,total=0,startupDiscard[2]={0,0},leadingPerStream[2]={0,0};
     int failure=0; unsigned char mp3[17440]; float left[BlockFrames],right[BlockFrames];
     bool prepareStartup(bool ended);
     bool load(unsigned s);
     void consume(unsigned s,unsigned n);
 public:
-    Encoder(Ring &down,Ring &up,FILE *output):a(down),b(up),file(output){}
+    Encoder(Ring &down,Ring &up,FILE *output,PairObserver pairObserver=nullptr,void *context=nullptr):a(down),b(up),file(output),observer(pairObserver),observerContext(context){}
     ~Encoder(){if(lame)lame_close(lame);}
     bool initialize();
     // Returns number of paired frames, 0 when waiting, -1 on failure. Main thread only.

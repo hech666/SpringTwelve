@@ -82,6 +82,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/haoge-audio-tests"
           xcrun clang++ -std=gnu++17 -O2 -Wall -Wextra -Werror -I"$HOST_LAME/include" HaogeRealtimeHelper/HaogeCallRecorderPCM.cpp HaogeRealtimeHelper/host-test.cpp -L"$HOST_LAME/lib" -lmp3lame -o "$RUNNER_TEMP/haoge-audio-tests/host-test"
           "$RUNNER_TEMP/haoge-audio-tests/host-test" "$RUNNER_TEMP/haoge-audio-tests"
+          python3 scripts/verify-audio-host-decode.py "$RUNNER_TEMP/haoge-audio-tests"
       - name: Build arm64e RootHide package
         shell: bash
         env:
