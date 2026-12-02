@@ -192,6 +192,10 @@ static Class haoge_springtwelve_subclass(Class base) {
     }
 }
 
+Class HaogeSpringTwelveBatteryAperturePrepareClass(Class base) {
+    return haoge_springtwelve_baseABI(base)?haoge_springtwelve_subclass(base):Nil;
+}
+
 BOOL HaogeSpringTwelveBatteryApertureValidate(id element) {
     HaogeSpringTwelveBatteryApertureState *state = haoge_springtwelve_state(element);
     if (!element || !state || state.haoge_springtwelve_failed ||

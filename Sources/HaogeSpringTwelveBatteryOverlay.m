@@ -1,5 +1,27 @@
 #import "HaogeSpringTwelveBatteryOverlay.h"
 #import "HaogeSpringTwelveBatteryApertureElement.h"
+#import "HaogeSpringTwelveBatteryApertureLayout.h"
+#import "HaogeSpringTwelveBatteryPanelGeometry.h"
+
+@interface HaogeSpringTwelveBatteryPanelView : UIScrollView
+@property(nonatomic,strong) UILabel *haoge_springtwelve_battery_label;
+@end
+@implementation HaogeSpringTwelveBatteryPanelView
+- (CGSize)intrinsicContentSize {
+    CGSize screen=UIScreen.mainScreen.bounds.size;
+    HaogeSpringTwelveBatteryPanelGeometry g=HaogeSpringTwelveBatteryPanelGeometryMake(screen.width,screen.height);
+    return CGSizeMake(g.width,g.height);
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat width=MAX(1,CGRectGetWidth(self.bounds)-24);
+    CGFloat top=CGRectGetHeight(self.bounds)>=120?42:8;
+    CGSize text=[self.haoge_springtwelve_battery_label sizeThatFits:CGSizeMake(width,CGFLOAT_MAX)];
+    self.haoge_springtwelve_battery_label.frame=CGRectMake(12,top,width,MAX(20,text.height));
+    CGSize content=CGSizeMake(CGRectGetWidth(self.bounds),MAX(CGRectGetHeight(self.bounds),top+text.height+14));
+    if (!CGSizeEqualToSize(content,self.contentSize)) self.contentSize=content;
+}
+@end
 #import <objc/message.h>
 #import <math.h>
 #import <string.h>
@@ -18,8 +40,11 @@
 
 // Each native element owns its provider and view independently of this UI owner.
 // Old elements must never read a new presentation's view, or nil during teardown.
-@interface HaogeSpringTwelveBatteryApertureProvider : NSObject <SBUISystemApertureContentProviding,SBUISystemApertureContentViewProviding>
+@interface HaogeSpringTwelveBatteryApertureProvider : NSObject <SBUISystemApertureContentProviding,SBUISystemApertureContentViewProviding,HaogeSpringTwelveBatteryApertureLayoutProviding>
 @property(nonatomic,strong) UIView *haoge_springtwelve_battery_view;
+@property(nonatomic,weak) UIView *haoge_springtwelve_battery_host;
+@property(nonatomic,strong) NSArray<NSLayoutConstraint *> *haoge_springtwelve_battery_constraints;
+@property(nonatomic) BOOL haoge_springtwelve_battery_didLogLayout;
 - (id)providedView;
 - (id)actionContentViewProvider;
 - (id)leadingContentViewProvider;
@@ -29,7 +54,37 @@
 - (id)trailingContentViewProvider;
 @end
 @implementation HaogeSpringTwelveBatteryApertureProvider
-- (id)providedView { return self.haoge_springtwelve_battery_view; }
+- (UIView *)providedView { return self.haoge_springtwelve_battery_view; }
+- (void)haoge_springtwelve_battery_layoutInHost:(id)host {
+    if (![host isKindOfClass:UIView.class]) return;
+    UIView *view=self.haoge_springtwelve_battery_view;
+    if (!view || host==view || [(UIView *)host isDescendantOfView:view]) return;
+    // Follow the successful reference: never steal a view from another host.
+    if (!view.superview) [(UIView *)host addSubview:view];
+    UIView *container=view.superview;
+    if (!container) return;
+    if (self.haoge_springtwelve_battery_host!=container || !self.haoge_springtwelve_battery_constraints.count) {
+        [NSLayoutConstraint deactivateConstraints:self.haoge_springtwelve_battery_constraints ?: @[]];
+        self.haoge_springtwelve_battery_host=container;
+        view.translatesAutoresizingMaskIntoConstraints=NO;
+        self.haoge_springtwelve_battery_constraints=@[
+            [view.topAnchor constraintEqualToAnchor:container.topAnchor],
+            [view.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
+            [view.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+            [view.bottomAnchor constraintEqualToAnchor:container.bottomAnchor]];
+        [NSLayoutConstraint activateConstraints:self.haoge_springtwelve_battery_constraints];
+    }
+    [view setNeedsLayout];
+    if (!self.haoge_springtwelve_battery_didLogLayout && CGRectGetWidth(container.bounds)>1 && CGRectGetHeight(container.bounds)>1) {
+        self.haoge_springtwelve_battery_didLogLayout=YES;
+        NSLog(@"[HaogeSpringTwelve battery-aperture-layout-v3] mounted host=%@ size=%.1fx%.1f view=%@",NSStringFromClass(container.class),CGRectGetWidth(container.bounds),CGRectGetHeight(container.bounds),NSStringFromClass(view.class));
+    }
+}
+- (NSDirectionalEdgeInsets)haoge_springtwelve_battery_expandedOutsets {
+    CGSize screen=UIScreen.mainScreen.bounds.size;
+    HaogeSpringTwelveBatteryPanelGeometry g=HaogeSpringTwelveBatteryPanelGeometryMake(screen.width,screen.height);
+    return NSDirectionalEdgeInsetsMake(g.top,g.leading,g.bottom,g.trailing);
+}
 - (id)actionContentViewProvider { return nil; }
 - (id)leadingContentViewProvider { return self; }
 - (id)minimalContentViewProvider { return self; }
@@ -64,7 +119,8 @@
         NSTimeInterval seconds=duration ? duration.doubleValue : 8.0;
         HaogeSpringTwelveBatteryApertureProvider *provider=[HaogeSpringTwelveBatteryApertureProvider new];
         provider.haoge_springtwelve_battery_view=self.haoge_springtwelve_battery_contentView;
-        id e=HaogeSpringTwelveBatteryApertureCreate(base,provider,seconds);
+        BOOL layoutReady=HaogeSpringTwelveBatteryApertureInstallLayout(base,provider);
+        id e=layoutReady?HaogeSpringTwelveBatteryApertureCreate(base,provider,seconds):nil;
         if (!e || !HaogeSpringTwelveBatteryApertureValidate(e)) {
             NSLog(@"[HaogeSpringTwelve battery-aperture-v2] contract rejected; not registered");
             self.haoge_springtwelve_battery_contentView=nil; self.haoge_springtwelve_battery_text=nil;
@@ -113,15 +169,18 @@
     }
     if (footer.length) [lines addObject:footer];
     self.haoge_springtwelve_battery_text.text=[lines componentsJoinedByString:@"\n"];
-    CGSize size=[self.haoge_springtwelve_battery_text sizeThatFits:CGSizeMake(330,CGFLOAT_MAX)];
-    self.haoge_springtwelve_battery_text.frame=CGRectMake(10,10,330,MAX(20,size.height));
-    self.haoge_springtwelve_battery_contentView.contentSize=CGSizeMake(350,MAX(200,size.height+20));
+    [self.haoge_springtwelve_battery_contentView setNeedsLayout];
 }
 - (void)haoge_springtwelve_battery_prepareView {
-    UIScrollView *v=[[UIScrollView alloc] initWithFrame:CGRectMake(0,0,350,200)];
-    v.alwaysBounceVertical=NO;
-    UILabel *t=[UILabel new]; t.font=[UIFont monospacedDigitSystemFontOfSize:10 weight:UIFontWeightMedium];
+    HaogeSpringTwelveBatteryPanelView *v=[[HaogeSpringTwelveBatteryPanelView alloc] initWithFrame:CGRectZero];
+    v.frame=(CGRect){CGPointZero,v.intrinsicContentSize};
+    v.alwaysBounceVertical=NO; v.showsHorizontalScrollIndicator=NO;
+    v.contentInsetAdjustmentBehavior=UIScrollViewContentInsetAdjustmentNever;
+    v.backgroundColor=UIColor.clearColor; v.clipsToBounds=YES;
+    v.accessibilityIdentifier=@"HaogeSpringTwelve.battery.nativePanel";
+    UILabel *t=[UILabel new]; t.font=[UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium];
     t.textColor=UIColor.whiteColor; t.numberOfLines=0; [v addSubview:t];
+    v.haoge_springtwelve_battery_label=t;
     self.haoge_springtwelve_battery_contentView=v; self.haoge_springtwelve_battery_text=t;
 }
 - (void)haoge_springtwelve_battery_setDismissAfter:(NSTimeInterval)s {
