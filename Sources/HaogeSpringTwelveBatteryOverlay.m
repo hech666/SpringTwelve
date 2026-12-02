@@ -2,27 +2,10 @@
 #import "HaogeSpringTwelveBatteryApertureElement.h"
 #import "HaogeSpringTwelveBatteryApertureLayout.h"
 #import "HaogeSpringTwelveBatteryPanelGeometry.h"
-
-@interface HaogeSpringTwelveBatteryPanelView : UIScrollView
-@property(nonatomic,strong) UILabel *haoge_springtwelve_battery_label;
-@end
-@implementation HaogeSpringTwelveBatteryPanelView
-- (CGSize)intrinsicContentSize {
-    CGSize screen=UIScreen.mainScreen.bounds.size;
-    HaogeSpringTwelveBatteryPanelGeometry g=HaogeSpringTwelveBatteryPanelGeometryMake(screen.width,screen.height);
-    return CGSizeMake(g.width,g.height);
-}
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    CGFloat width=MAX(1,CGRectGetWidth(self.bounds)-24);
-    CGFloat top=CGRectGetHeight(self.bounds)>=120?42:8;
-    CGSize text=[self.haoge_springtwelve_battery_label sizeThatFits:CGSizeMake(width,CGFLOAT_MAX)];
-    self.haoge_springtwelve_battery_label.frame=CGRectMake(12,top,width,MAX(20,text.height));
-    CGSize content=CGSizeMake(CGRectGetWidth(self.bounds),MAX(CGRectGetHeight(self.bounds),top+text.height+14));
-    if (!CGSizeEqualToSize(content,self.contentSize)) self.contentSize=content;
-}
-@end
+#import "HaogeSpringTwelveBatteryPanelView.h"
 #import <objc/message.h>
+
+
 #import <math.h>
 #import <string.h>
 
@@ -97,8 +80,7 @@
 @property(nonatomic,strong) NSTimer *haoge_springtwelve_battery_dismissTimer;
 @property(nonatomic,strong) id haoge_springtwelve_battery_assertion;
 @property(nonatomic,strong) id haoge_springtwelve_battery_element;
-@property(nonatomic,strong) UIScrollView *haoge_springtwelve_battery_contentView;
-@property(nonatomic,strong) UILabel *haoge_springtwelve_battery_text;
+@property(nonatomic,strong) HaogeSpringTwelveBatteryPanelView *haoge_springtwelve_battery_contentView;
 @property(nonatomic,readwrite,getter=haoge_springtwelve_battery_isVisible,setter=haoge_springtwelve_battery_setVisible:) BOOL haoge_springtwelve_battery_visible;
 @end
 
@@ -123,7 +105,7 @@
         id e=layoutReady?HaogeSpringTwelveBatteryApertureCreate(base,provider,seconds):nil;
         if (!e || !HaogeSpringTwelveBatteryApertureValidate(e)) {
             NSLog(@"[HaogeSpringTwelve battery-aperture-v2] contract rejected; not registered");
-            self.haoge_springtwelve_battery_contentView=nil; self.haoge_springtwelve_battery_text=nil;
+            self.haoge_springtwelve_battery_contentView=nil;
             return;
         }
         NSMethodSignature *signature=[controller methodSignatureForSelector:reg];
@@ -156,32 +138,14 @@
         if (duration) [self haoge_springtwelve_battery_setDismissAfter:duration.doubleValue];
     }];
 }
-- (NSString *)haoge_springtwelve_battery_string:(id)x { return [x isKindOfClass:NSString.class] ? ([x length]?x:@"—") : ([x isKindOfClass:NSNumber.class]?[x stringValue]:@"—"); }
 - (void)haoge_springtwelve_battery_updateText:(NSArray *)left right:(NSArray *)right title:(NSString *)title footer:(NSString *)footer {
-    NSMutableArray *lines=[NSMutableArray arrayWithObject:title.length?title:@"电池与设备信息"];
-    NSUInteger n=MIN((NSUInteger)13,MAX(left.count,right.count));
-    for (NSUInteger i=0;i<n;i++) {
-        NSArray *a=i<left.count&&[left[i] isKindOfClass:NSArray.class]?left[i]:@[];
-        NSArray *b=i<right.count&&[right[i] isKindOfClass:NSArray.class]?right[i]:@[];
-        [lines addObject:[NSString stringWithFormat:@"%@ %@   %@ %@",
-            a.count?[self haoge_springtwelve_battery_string:a[0]]:@"",a.count>1?[self haoge_springtwelve_battery_string:a[1]]:@"—",
-            b.count?[self haoge_springtwelve_battery_string:b[0]]:@"",b.count>1?[self haoge_springtwelve_battery_string:b[1]]:@"—"]];
-    }
-    if (footer.length) [lines addObject:footer];
-    self.haoge_springtwelve_battery_text.text=[lines componentsJoinedByString:@"\n"];
-    [self.haoge_springtwelve_battery_contentView setNeedsLayout];
+    [self.haoge_springtwelve_battery_contentView haoge_springtwelve_battery_updateLeftRows:left rightRows:right title:title footer:footer];
 }
 - (void)haoge_springtwelve_battery_prepareView {
     HaogeSpringTwelveBatteryPanelView *v=[[HaogeSpringTwelveBatteryPanelView alloc] initWithFrame:CGRectZero];
     v.frame=(CGRect){CGPointZero,v.intrinsicContentSize};
-    v.alwaysBounceVertical=NO; v.showsHorizontalScrollIndicator=NO;
-    v.contentInsetAdjustmentBehavior=UIScrollViewContentInsetAdjustmentNever;
-    v.backgroundColor=UIColor.clearColor; v.clipsToBounds=YES;
     v.accessibilityIdentifier=@"HaogeSpringTwelve.battery.nativePanel";
-    UILabel *t=[UILabel new]; t.font=[UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium];
-    t.textColor=UIColor.whiteColor; t.numberOfLines=0; [v addSubview:t];
-    v.haoge_springtwelve_battery_label=t;
-    self.haoge_springtwelve_battery_contentView=v; self.haoge_springtwelve_battery_text=t;
+    self.haoge_springtwelve_battery_contentView=v;
 }
 - (void)haoge_springtwelve_battery_setDismissAfter:(NSTimeInterval)s {
     [self.haoge_springtwelve_battery_dismissTimer invalidate]; self.haoge_springtwelve_battery_dismissTimer=nil;
@@ -204,7 +168,7 @@
     if ([a respondsToSelector:s]) ((void(*)(id,SEL,id))objc_msgSend)(a,s,@"Battery information dismissed");
     else { s=NSSelectorFromString(@"invalidate"); if ([a respondsToSelector:s]) ((void(*)(id,SEL))objc_msgSend)(a,s); }
     (void)oldElement;
-    self.haoge_springtwelve_battery_contentView=nil; self.haoge_springtwelve_battery_text=nil;
+    self.haoge_springtwelve_battery_contentView=nil;
     if (notify&&was&&self.haoge_springtwelve_battery_didDismiss) self.haoge_springtwelve_battery_didDismiss();
 }
 @end

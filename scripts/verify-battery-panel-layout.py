@@ -3,6 +3,7 @@
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 o=(root/'Sources/HaogeSpringTwelveBatteryOverlay.m').read_text()
+p=(root/'Sources/HaogeSpringTwelveBatteryPanelView.m').read_text()
 l=(root/'Sources/HaogeSpringTwelveBatteryApertureLayout.m').read_text()
 g=(root/'Sources/HaogeSpringTwelveBatteryPanelGeometry.h').read_text()
 e=(root/'Sources/HaogeSpringTwelveBatteryApertureElement.m').read_text()
@@ -17,7 +18,10 @@ checks={
  'old constraints removed':'deactivateConstraints:self.haoge_springtwelve_battery_constraints' in o,
  'layout before system init':o.index('HaogeSpringTwelveBatteryApertureInstallLayout(base,provider)')<o.index('HaogeSpringTwelveBatteryApertureCreate(base,provider,seconds)'),
  'owned class prep no element init':'HaogeSpringTwelveBatteryAperturePrepareClass' in e and 'HaogeSpringTwelveBatteryAperturePrepareClass(base)' in l,
- 'adaptive label width':'CGRectGetWidth(self.bounds)-24' in o,
+ 'adaptive label width':'width*0.56' in p and 'haoge_springtwelve_battery_labelWidth' in p,
+ 'separate original left-right columns':all(s in p for s in ('haoge_springtwelve_battery_leftColumn','haoge_springtwelve_battery_rightColumn','haoge_springtwelve_battery_leftRows','haoge_springtwelve_battery_rightRows')),
+ 'key and value labels kept separate':'keys[i].text=' in p and 'values[i].text=' in p and 'componentsJoinedByString:@"\\n"' not in o,
+ 'bounded row count and vertical scroll': 'safe.count>=13' in p and 'bodyScroll.contentSize' in p,
  'bounded production geometry':'screenWidth-24' in g and 'screenHeight*0.38' in g,
  'no replacement UIWindow':'UIWindow' not in o+l,
  'ABI checked before method installation':l.index('haoge_springtwelve_layoutSignature(existing,own)')<l.index('class_addMethod(cls,sel'),
