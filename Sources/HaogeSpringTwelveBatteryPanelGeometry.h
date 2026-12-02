@@ -3,6 +3,15 @@
 // Battery-specific size policy. Reference coordinate calibration: the verified
 // notification's 360x64 view requests (-2,-120,-33,-120). These are not claims
 // about the private backend's actual capsule size or maximum-outsets semantics.
+typedef struct { double bodyY, bodyHeight, rowHeight, footerY, footerHeight, footerInset; } HaogeSpringTwelveBatteryPanelContentGeometry;
+static inline HaogeSpringTwelveBatteryPanelContentGeometry HaogeSpringTwelveBatteryPanelContentMake(double width, double height, unsigned rows, int footer) {
+    double bodyY=fmin(50,fmax(0,height*0.33));
+    double footerHeight=footer?fmin(26,fmax(0,height*0.18)):0;
+    double footerY=fmax(bodyY,height-footerHeight-16);
+    double bodyHeight=fmax(0,footerY-6-bodyY);
+    double rowHeight=fmin(16.5,bodyHeight/(rows?rows:1));
+    return (HaogeSpringTwelveBatteryPanelContentGeometry){bodyY,bodyHeight,rowHeight,footerY,footerHeight,fmin(32,fmax(0,width*0.12))};
+}
 typedef struct { double width, height, top, leading, bottom, trailing; } HaogeSpringTwelveBatteryPanelGeometry;
 static inline HaogeSpringTwelveBatteryPanelGeometry HaogeSpringTwelveBatteryPanelGeometryMake(double screenWidth, double screenHeight) {
     if (!isfinite(screenWidth) || screenWidth < 240) screenWidth=320;

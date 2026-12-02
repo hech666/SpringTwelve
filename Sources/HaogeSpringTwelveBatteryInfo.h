@@ -21,7 +21,7 @@ NS_ASSUME_NONNULL_BEGIN
  * adapterWatts: positive adapter NAMEPLATE rating, never fast-charge evidence.
  * batteryPercent: finite [0,100]; cycleCount: nonnegative integral count.
  * healthPercent: positive reported/derived ratio (may exceed 100), with each
- * capacity normalized before division. batteryBrand/chargingType: nonempty text.
+ * capacity normalized before division. chargingType: nonempty text.
  * batteryStateFull: explicit 0/1 NSNumber only; not a live UIDevice charge state.
  */
 @property(nonatomic,copy) NSDictionary<NSString *,id> *values;

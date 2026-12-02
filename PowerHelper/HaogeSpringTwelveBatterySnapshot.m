@@ -13,14 +13,13 @@ static NSArray<NSString *> *HGBatteryNumbers(void) {
     return @[@"AppleRawDesignCapacity", @"DesignCapacity", @"AppleRawMaxCapacity",
              @"MaxCapacity", @"NominalChargeCapacity", @"AppleRawCurrentCapacity",
              @"CurrentCapacity", @"InstantAmperage", @"Amperage", @"Voltage",
-             @"Temperature", @"CycleCount", @"batteryDataCycleCount",
-             @"maximumCapacityPercent", @"MaxCapacityPercent"];
+             @"Temperature", @"CycleCount", @"batteryDataCycleCount"];
 }
 static NSArray<NSString *> *HGBatteryFlags(void) {
-    return @[@"IsCharging", @"ExternalConnected", @"FullyCharged", @"BatteryInstalled", @"full"];
+    return @[@"full"];
 }
 static NSArray<NSString *> *HGBatteryStrings(void) {
-    return @[@"Manufacturer", @"batteryBrand", @"adapterType"];
+    return @[@"adapterType"];
 }
 static BOOL HGNumber(id value) {
     return [value isKindOfClass:NSNumber.class] &&
@@ -47,13 +46,11 @@ static NSDictionary *HGFilter(NSDictionary *source, NSArray *numbers, NSArray *s
 }
 static NSDictionary *HGBatteryData(id source) {
     return HGFilter(source, @[@"amperage", @"voltage", @"temperature", @"CycleCount", @"cyclecount",
-        @"maximumCapacityPercent", @"MaxCapacityPercent", @"DesignCapacity", @"NominalChargeCapacity"],
-        @[@"manufacturer"], @[]);
+        @"maximumCapacityPercent", @"MaxCapacityPercent"],
+        @[], @[]);
 }
 static NSDictionary *HGAdapter(id source) {
-    return HGFilter(source, @[@"Watts", @"watts", @"Voltage", @"Current", @"Amperage",
-        @"AdapterVoltage", @"AdapterCurrent"],
-        @[@"Description", @"Name", @"Manufacturer", @"Model", @"Type"], @[]);
+    return HGFilter(source, @[@"Watts", @"watts"], @[@"Description", @"Name"], @[]);
 }
 static NSDictionary *HGHealth(id source) {
     NSDictionary *filtered = HGFilter(source,

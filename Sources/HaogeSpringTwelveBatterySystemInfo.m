@@ -10,7 +10,6 @@
 #include <sys/socket.h>
 #include <net/if.h>
 #include <ifaddrs.h>
-#include <arpa/inet.h>
 #include <stdint.h>
 #include <string.h>
 #include <time.h>
@@ -153,24 +152,6 @@ static NSString *HaogeSpringTwelveBatterySystemInfoStorage(BOOL freeSpace) {
     }
     return [NSString stringWithFormat:@"%.0f GB", gb];
 }
-static NSString *HaogeSpringTwelveBatterySystemInfoNetwork(void) {
-    /* Original 0x1a4b0: an en0 IPv4 address != 0.0.0.0 only proves that
-     * Wi-Fi has an address. No public test here establishes cellular service
-     * or Internet reachability, so absence/failure is reported as unknown. */
-    struct ifaddrs *head = NULL;
-    if (getifaddrs(&head) != 0) return HaogeSpringTwelveBatterySystemInfoUnavailable;
-    BOOL found = NO;
-    for (struct ifaddrs *p = head; p; p = p->ifa_next) {
-        if (!p->ifa_addr || !p->ifa_name || strcmp(p->ifa_name, "en0") != 0 || p->ifa_addr->sa_family != AF_INET) continue;
-        char address[INET_ADDRSTRLEN] = {0};
-        const struct sockaddr_in *sin = (const struct sockaddr_in *)p->ifa_addr;
-        if (inet_ntop(AF_INET, &sin->sin_addr, address, sizeof(address)) && strcmp(address, "0.0.0.0") != 0) {
-            found = YES; break;
-        }
-    }
-    if (head) freeifaddrs(head);
-    return found ? @"WiFi 在线" : HaogeSpringTwelveBatterySystemInfoUnavailable;
-}
 static NSString *HaogeSpringTwelveBatterySystemInfoRate(double value) {
     /* 0x1a6b0; binary thresholds, original text has no space or "MB". */
     if (value < 0) value = 0;
@@ -297,7 +278,6 @@ NSArray<NSArray<NSString *> *> *HaogeSpringTwelveBatterySystemInfoRows(void) {
             @[@"存储空间", HaogeSpringTwelveBatterySystemInfoStorage(NO)],
             @[@"剩余内存", HaogeSpringTwelveBatterySystemInfoFreeMemory()],
             @[@"剩余存储", HaogeSpringTwelveBatterySystemInfoStorage(YES)],
-            @[@"网络信息", HaogeSpringTwelveBatterySystemInfoNetwork()],
             @[@"实时网速", HaogeSpringTwelveBatterySystemInfoNetworkSpeed()],
             @[@"开机时间", HaogeSpringTwelveBatterySystemInfoUptime()]
         ];

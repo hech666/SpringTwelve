@@ -12,6 +12,14 @@ int main(void) {
         CHECK(g.leading==g.trailing&&g.top==-2&&g.bottom<0);
         CHECK(fabs((g.leading+120)*2+(g.width-360))<0.00001);
         CHECK(fabs((g.bottom+33)+(g.height-64))<0.00001);
+        for (unsigned rows=1;rows<=12;rows++) for (int footer=0;footer<=1;footer++) {
+            HaogeSpringTwelveBatteryPanelContentGeometry c=HaogeSpringTwelveBatteryPanelContentMake(g.width,g.height,rows,footer);
+            CHECK(c.bodyY>=28&&c.bodyY<=50);
+            CHECK(c.rowHeight>0&&c.rowHeight*rows<=c.bodyHeight+0.00001);
+            CHECK(c.bodyY+c.bodyHeight+6<=c.footerY+0.00001);
+            CHECK(c.footerY+c.footerHeight<=g.height-15.99);
+            CHECK(c.footerInset>=0&&2*c.footerInset<g.width);
+        }
     }
     const double bad[]={NAN,INFINITY,-INFINITY,0,-1};
     for (unsigned i=0;i<sizeof(bad)/sizeof(bad[0]);++i) {

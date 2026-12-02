@@ -68,9 +68,6 @@ HaogeSpringTwelveBatteryInfoSnapshot *HaogeSpringTwelveBatteryInfoSnapshotFromDi
         double percent=HaogeSpringTwelveBatteryPositiveValue(full.doubleValue/design.doubleValue*100.0);
         if (isfinite(percent)) healthPct=@(percent);
     }
-    NSString *brand=HaogeSpringTwelveBatteryText(battery,@[@"batteryBrand",@"Manufacturer"]);
-    if (!brand) brand=HaogeSpringTwelveBatteryText(bd,@[@"manufacturer"]);
-    if (!brand) brand=HaogeSpringTwelveBatteryText(battery,@[@"DeviceName"]);
     NSString *adapterType=HaogeSpringTwelveBatteryText(battery,@[@"adapterType"]);
     NSNumber *watts=HaogeSpringTwelveBatteryNormalizedNumber(adapter,@[@"Watts",@"watts"],HaogeSpringTwelveBatteryPositiveValue);
     NSNumber *percent=HaogeSpringTwelveBatteryNormalizedNumber(battery,@[@"CurrentCapacity"],HaogeSpringTwelveBatteryPercent);
@@ -90,7 +87,6 @@ HaogeSpringTwelveBatteryInfoSnapshot *HaogeSpringTwelveBatteryInfoSnapshotFromDi
     v[@"temperatureC"]=HaogeSpringTwelveBatteryOrNull(temperature);
     v[@"cycleCount"]=HaogeSpringTwelveBatteryOrNull(cycles);
     v[@"healthPercent"]=HaogeSpringTwelveBatteryOrNull(healthPct);
-    v[@"batteryBrand"]=HaogeSpringTwelveBatteryOrNull(brand);
     v[@"adapterWatts"]=HaogeSpringTwelveBatteryOrNull(watts);
     v[@"chargingType"]=HaogeSpringTwelveBatteryOrNull(adapterType);
     v[@"batteryStateFull"]=HaogeSpringTwelveBatteryOrNull(state);
@@ -118,14 +114,13 @@ HaogeSpringTwelveBatteryInfoSnapshot *HaogeSpringTwelveBatteryInfoSnapshotFromDi
     row(@"电池健康程度",HaogeSpringTwelveBatteryFormat(healthPct,@"%.1f%%"));
     row(@"适配器额定功率",HaogeSpringTwelveBatteryFormat(watts,@"%.0f W"));
     NSString *type=adapterType;
-    NSString *detail=HaogeSpringTwelveBatteryText(adapter,@[@"Description",@"AdapterID",@"Name"]);
+    NSString *detail=HaogeSpringTwelveBatteryText(adapter,@[@"Description",@"Name"]);
     if (detail) type=type ? [type stringByAppendingFormat:@" %@",detail] : detail;
     row(@"电池充电类型",type ?: @"—");
     row(@"电池当前电压",HaogeSpringTwelveBatteryFormat(voltage,@"%.3f V"));
     row(@"电池当前温度",HaogeSpringTwelveBatteryFormat(temperature,@"%.1f ℃"));
-    row(@"电池品牌型号",brand ?: @"—");
     s.batteryRows=[rows copy];
-    s.limitations=@[@"Pure dictionary parser: UIDevice charging state and percentage fallback are not sampled here.",@"Returns 13 fixed rows; missing/invalid values are NSNull and dashes, not zero defaults.",@"batteryPowerW is signed battery-side voltageV * currentMA / 1000, not measured USB input; charging state must be independently confirmed before a positive estimate can indicate fast charge.",@"instantAmperage aliases the selected signed mA source (InstantAmperage, Amperage, BatteryData.amperage); fallback need not be instantaneous.",@"adapterWatts is an adapter nameplate rating, not live delivered power.",@"Temperature sources use the evidenced hundredths-Celsius scale only; no undocumented unit or sentinel inference.",@"Adapter-description styling/separator is not claimed byte-for-byte identical.",@"Right-column metrics belong to the separate system-agent implementation."];
+    s.limitations=@[@"Pure dictionary parser: UIDevice charging state and percentage fallback are not sampled here.",@"Returns 12 fixed rows; missing/invalid values are NSNull and dashes, not zero defaults.",@"batteryPowerW is signed battery-side voltageV * currentMA / 1000, not measured USB input; charging state must be independently confirmed before a positive estimate can indicate fast charge.",@"instantAmperage aliases the selected signed mA source (InstantAmperage, Amperage, BatteryData.amperage); fallback need not be instantaneous.",@"adapterWatts is an adapter nameplate rating, not live delivered power.",@"Temperature sources use the evidenced hundredths-Celsius scale only; no undocumented unit or sentinel inference.",@"Adapter-description styling/separator is not claimed byte-for-byte identical.",@"Right-column metrics belong to the separate system-agent implementation."];
     return s;
 }
 
@@ -170,7 +165,7 @@ HaogeSpringTwelveBatteryInfoSnapshot *HaogeSpringTwelveBatteryInfoCollectLocal(N
     NSArray<NSString *> *numberKeys=@[@"AppleRawDesignCapacity",@"DesignCapacity",@"AppleRawMaxCapacity",
         @"MaxCapacity",@"NominalChargeCapacity",@"AppleRawCurrentCapacity",@"CurrentCapacity",
         @"InstantAmperage",@"Amperage",@"Voltage",@"Temperature",@"CycleCount",@"batteryDataCycleCount"];
-    NSArray<NSString *> *textKeys=@[@"Manufacturer",@"batteryBrand",@"adapterType"];
+    NSArray<NSString *> *textKeys=@[@"adapterType"];
     for (NSString *serviceName in @[@"IOPMPowerSource",@"AppleSmartBattery"]) {
         io_service_t service=IOServiceGetMatchingService(MACH_PORT_NULL,IOServiceMatching(serviceName.UTF8String));
         if (!service) continue;
@@ -188,7 +183,7 @@ HaogeSpringTwelveBatteryInfoSnapshot *HaogeSpringTwelveBatteryInfoCollectLocal(N
                 ([full doubleValue]==0.0 || [full doubleValue]==1.0)) raw[@"full"]=full;
             NSDictionary *batteryData=HaogeSpringTwelveBatteryLocalDictionary(
                 HaogeSpringTwelveBatteryLocalProperty(service,@"BatteryData"),
-                @[@"amperage",@"voltage",@"temperature",@"CycleCount",@"cyclecount",@"maximumCapacityPercent",@"MaxCapacityPercent"],@[@"manufacturer"]);
+                @[@"amperage",@"voltage",@"temperature",@"CycleCount",@"cyclecount",@"maximumCapacityPercent",@"MaxCapacityPercent"],@[]);
             if (batteryData.count) {
                 NSMutableDictionary *merged=[raw[@"BatteryData"] mutableCopy] ?: [NSMutableDictionary dictionary];
                 for (NSString *key in batteryData) merged[key]=batteryData[key];

@@ -1,19 +1,11 @@
-# Battery native panel layout candidate after67
+# Battery native panel candidate after69
 
-## Observed failure
-On2026-12-02 user reported67 installed and shared photo_A1D5BD31.jpeg: wide blank black island, no battery text/panel. CI67 and two Foundation factory tests passed; they did not execute UIKit/layout/private backend. Do not label67 functionally successful or assume all66 crash scenarios fixed.
+69 target screenshot photo_8D2E1851.jpeg confirms two visible columns, but right first-row text and footer are partly obscured. The screenshot alone does not establish the exact private mask geometry.
 
-## Changes
-- Keep real SystemAperture registration and mode3. No replacement UIWindow or recording changes.
-- Install9 UIKit-typed view/fitting/outsets/host/transition methods on the factory-owned subclass BEFORE system initializer. Do not hook system base. Validate inherited ABI and reject foreign overrides before installing.
-- leadingView returns this element's independently owned provider.providedView. Layout callbacks mount only an unattached view, never steal it from another container, constrain it to actual superview and deactivate previous own constraints on container changes.
-- The view preserves the original left battery rows and right device rows as two independent columns. Each column keeps key/value labels separate, with bounded 10pt text scaling, a shared vertical scroll region for short screens, and the existing title/footer. It no longer concatenates both columns into one long line. No battery measurement or collection logic changes here.
-- Production geometry is bounded per screen. Reference calibration360x64 and(-2,-120,-33,-120) is scaled to battery-specific width/height. This is an experimental design, NOT proof of exact backend dimensions; suggested/maximum outsets are not used for mode3, as maximum semantics remain unknown. Fitting echoes system-resolved size like the reference, so actual height/width must be checked on target hardware.
+This revision removes the battery-brand/model and network-status rows, their dedicated parsing/collection and IPv4-status function. Real-time interface byte-rate remains. The helper also stops collecting unused scalar fields. Preferences, recording and native element lifetime contracts remain unchanged.
 
-## Independent review
-Local read-only review found no confirmed new compile/struct ABI/ARC/initialization/blocking layout defect. It flagged an optional setContentContainer setter mounting too early as a conditional sticky-container risk. Post-review delta: REMOVE that newly introduced setter entirely; mounting now occurs only through native layout/transition callbacks. Also clarify ObjC class registration vs native element registration in comment. No other post-review substantive change.
+The panel uses ordinary UIView columns; no scroll view, bounce, content size or content offset remains. Both sides have 12 rows. Production geometry reserves top space (up to50pt), places the footer16pt inside the bottom, insets it up to32pt and allows two lines. Row height fits the remaining body height and uses up to10pt text. The title remains in the left half of the header. Repeated title state and unused layout arguments were removed.
 
-## Validation boundary
-Ten strict -Os/-Oz modern arm64e source objects, production geometry105989 checks per optimization, static contract negative regressions and unchanged feature contracts pass locally. No current linkeddeb, remote CI, real UIKit execution, installation or target SystemAperture validation. Existing Foundation tests exercise factory plus NSObject substitute, not this UIKit bridge. New geometry tests execute the production C policy, not UIView behavior. CI adds geometry and static layout gates.
+Real SystemAperture mounting, typed ABI checks, provider ownership, registration and invalidation stay intact. No replacement window. Resolved native host bounds may differ from requested size; fixed layout cannot guarantee readable text in an arbitrarily collapsed host. The target iPhone14ProMax/iOS16.6.1 needs verification of all24 rows, footer, first row, refresh and repeated presentations.
 
-Target acceptance must confirm visible text, correct host bounds/label frames, scrolling, updates, repeat presentations, timeout/dismissal, lock-screen finish and no residue/crash. A passed build alone is insufficient.
+Local strict modern arm64e compile and production C geometry tests are not UIKit/private-backend execution. Foundation CI factory tests also do not execute this panel. Do not claim target clipping resolved until a new target screenshot confirms it.

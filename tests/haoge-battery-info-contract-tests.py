@@ -11,7 +11,7 @@ header = (root / 'Sources/HaogeSpringTwelveBatteryInfo.h').read_text()
 expected = {
     'designCapacityMAh', 'fullChargeCapacityMAh', 'nominalChargeCapacityMAh',
     'currentCapacityMAh', 'currentMA', 'instantAmperage', 'voltageV',
-    'temperatureC', 'cycleCount', 'healthPercent', 'batteryBrand',
+    'temperatureC', 'cycleCount', 'healthPercent',
     'adapterWatts', 'chargingType', 'batteryStateFull', 'batteryPowerW',
     'batteryPercent',
 }
@@ -54,12 +54,12 @@ assert set(re.findall(r'@"([^"]+)"', root_numbers)) == {
     'AppleRawDesignCapacity','DesignCapacity','AppleRawMaxCapacity','MaxCapacity',
     'NominalChargeCapacity','AppleRawCurrentCapacity','CurrentCapacity',
     'InstantAmperage','Amperage','Voltage','Temperature','CycleCount','batteryDataCycleCount'}
-assert set(re.findall(r'@"([^"]+)"', root_texts)) == {'Manufacturer','batteryBrand','adapterType'}
+assert set(re.findall(r'@"([^"]+)"', root_texts)) == {'adapterType'}
 assert not {'SerialNumber','BatterySerialNumber','UDID','UniqueDeviceID','DeviceName','AdapterID'} & set(re.findall(r'@"([^"]+)"', local))
 assert 'HaogeSpringTwelveBatteryLocalProperty(service,@"BatteryData")' in local
 assert 'HaogeSpringTwelveBatteryLocalProperty(service,@"AdapterDetails")' in local
 print('PASS static local privacy: named-property reads, filtered nested scalars, no identifiers/file reads, dash-only missing rows')
-print('PASS static Info contract: 16 stable keys, signed power, shared policies, no helper execution')
+print('PASS static Info contract: 15 stable keys, signed power, shared policies, no helper execution')
 if len(sys.argv) == 2:
     data = Path(sys.argv[1]).read_bytes()
     magic, cpu, subtype, filetype = struct.unpack_from('<IIII', data)
