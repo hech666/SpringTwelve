@@ -1,9 +1,7 @@
 #import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
-/// Renders the black, two-column device-info overlay. The caller supplies
-/// already formatted snapshot rows; this class performs no sampling, hooks,
-/// preference access or licensing checks.
+/// Registers a compact read-only battery/device view with SpringBoard's native SystemAperture. No UIWindow or drawn island.
 @interface HaogeSpringTwelveBatteryOverlay : NSObject
 @property(nonatomic, readonly, getter=haoge_springtwelve_battery_isVisible) BOOL haoge_springtwelve_battery_visible;
 /// Called on main after the owned window is hidden, also for deadline/tap close.

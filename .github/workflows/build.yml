@@ -37,6 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 scripts/verify-battery-aperture.py
           python3 scripts/verify-preferences.py
           python3 tests/haoge-power-package-tests.py
           python3 scripts/verify-wetype-voice.py
