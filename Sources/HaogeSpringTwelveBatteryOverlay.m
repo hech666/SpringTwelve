@@ -1,17 +1,9 @@
 #import "HaogeSpringTwelveBatteryOverlay.h"
+#import "HaogeSpringTwelveBatteryApertureElement.h"
 #import <objc/message.h>
-#import <objc/runtime.h>
 #import <math.h>
+#import <string.h>
 
-// Declaration only: the private superclass is resolved at runtime, never linked.
-@interface NSObject (HaogeSpringTwelveBatteryApertureConstruction)
-- (instancetype)initWithIdentifier:(id)identifier contentProvider:(id)provider;
-@end
-
-@protocol SAElementIdentifying <NSObject>
-- (id)clientIdentifier;
-- (id)elementIdentifier;
-@end
 @protocol SBUISystemApertureContentViewProviding <NSObject>
 - (id)providedView;
 @end
@@ -23,49 +15,40 @@
 - (id)secondaryContentViewProvider;
 - (id)trailingContentViewProvider;
 @end
-static char haoge_springtwelve_battery_clientKey;
-static char haoge_springtwelve_battery_identifierKey;
-static id haoge_springtwelve_battery_clientGetter(id object, SEL selector) {
-    (void)selector; return objc_getAssociatedObject(object, &haoge_springtwelve_battery_clientKey);
-}
-static id haoge_springtwelve_battery_identifierGetter(id object, SEL selector) {
-    (void)selector; return objc_getAssociatedObject(object, &haoge_springtwelve_battery_identifierKey);
-}
-static Class haoge_springtwelve_battery_elementClass(Class base) {
-    const char *name="HaogeSpringTwelvePrivateApertureElement";
-    Class existing=objc_lookUpClass(name);
-    if (existing) return class_getSuperclass(existing)==base ? existing : Nil;
-    Class cls=objc_allocateClassPair(base,name,0);
-    if (!cls) return Nil;
-    if (!class_addMethod(cls,NSSelectorFromString(@"clientIdentifier"),(IMP)haoge_springtwelve_battery_clientGetter,"@@:") ||
-        !class_addMethod(cls,NSSelectorFromString(@"elementIdentifier"),(IMP)haoge_springtwelve_battery_identifierGetter,"@@:")) {
-        objc_disposeClassPair(cls); return Nil;
-    }
-    objc_registerClassPair(cls);
-    return cls;
-}
 
-@interface HaogeSpringTwelveBatteryOverlay () <SAElementIdentifying,SBUISystemApertureContentViewProviding,SBUISystemApertureContentProviding>
-@property(nonatomic,strong) NSTimer *haoge_springtwelve_battery_dismissTimer;
-@property(nonatomic,strong) id haoge_springtwelve_battery_assertion;
-@property(nonatomic,strong) id haoge_springtwelve_battery_element;
-@property(nonatomic,strong) UIScrollView *haoge_springtwelve_battery_contentView;
-@property(nonatomic,strong) UILabel *haoge_springtwelve_battery_text;
-@property(nonatomic,copy) NSString *haoge_springtwelve_battery_identifier;
-@property(nonatomic,readwrite,getter=haoge_springtwelve_battery_isVisible,setter=haoge_springtwelve_battery_setVisible:) BOOL haoge_springtwelve_battery_visible;
+// Each native element owns its provider and view independently of this UI owner.
+// Old elements must never read a new presentation's view, or nil during teardown.
+@interface HaogeSpringTwelveBatteryApertureProvider : NSObject <SBUISystemApertureContentProviding,SBUISystemApertureContentViewProviding>
+@property(nonatomic,strong) UIView *haoge_springtwelve_battery_view;
+- (id)providedView;
+- (id)actionContentViewProvider;
+- (id)leadingContentViewProvider;
+- (id)minimalContentViewProvider;
+- (id)primaryContentViewProvider;
+- (id)secondaryContentViewProvider;
+- (id)trailingContentViewProvider;
 @end
-
-@implementation HaogeSpringTwelveBatteryOverlay
-- (void)haoge_springtwelve_battery_onMain:(dispatch_block_t)b { if (NSThread.isMainThread) b(); else dispatch_async(dispatch_get_main_queue(),b); }
-- (id)clientIdentifier { return @"com.haoge.springtwelve"; }
-- (id)elementIdentifier { return self.haoge_springtwelve_battery_identifier; }
-- (id)providedView { return self.haoge_springtwelve_battery_contentView; }
+@implementation HaogeSpringTwelveBatteryApertureProvider
+- (id)providedView { return self.haoge_springtwelve_battery_view; }
 - (id)actionContentViewProvider { return nil; }
 - (id)leadingContentViewProvider { return self; }
 - (id)minimalContentViewProvider { return self; }
 - (id)primaryContentViewProvider { return self; }
 - (id)secondaryContentViewProvider { return nil; }
 - (id)trailingContentViewProvider { return nil; }
+@end
+
+@interface HaogeSpringTwelveBatteryOverlay ()
+@property(nonatomic,strong) NSTimer *haoge_springtwelve_battery_dismissTimer;
+@property(nonatomic,strong) id haoge_springtwelve_battery_assertion;
+@property(nonatomic,strong) id haoge_springtwelve_battery_element;
+@property(nonatomic,strong) UIScrollView *haoge_springtwelve_battery_contentView;
+@property(nonatomic,strong) UILabel *haoge_springtwelve_battery_text;
+@property(nonatomic,readwrite,getter=haoge_springtwelve_battery_isVisible,setter=haoge_springtwelve_battery_setVisible:) BOOL haoge_springtwelve_battery_visible;
+@end
+
+@implementation HaogeSpringTwelveBatteryOverlay
+- (void)haoge_springtwelve_battery_onMain:(dispatch_block_t)b { if (NSThread.isMainThread) b(); else dispatch_async(dispatch_get_main_queue(),b); }
 - (void)haoge_springtwelve_battery_showWithLeftRows:(NSArray<NSArray *> *)left rightRows:(NSArray<NSArray *> *)right title:(NSString *)title footer:(NSString *)footer duration:(NSNumber *)duration {
     [self haoge_springtwelve_battery_onMain:^{
         [self haoge_springtwelve_battery_dismissOnMain];
@@ -78,17 +61,18 @@ static Class haoge_springtwelve_battery_elementClass(Class base) {
         id controller=[app respondsToSelector:getter] ? ((id(*)(id,SEL))objc_msgSend)(app,getter) : nil;
         SEL reg=NSSelectorFromString(@"registerElement:");
         if (!base || !controllerClass || ![controller isKindOfClass:controllerClass] || ![controller respondsToSelector:reg]) return;
-        Class elementClass=haoge_springtwelve_battery_elementClass(base);
-        if (!elementClass || ![elementClass instancesRespondToSelector:@selector(initWithIdentifier:contentProvider:)]) return;
-        self.haoge_springtwelve_battery_identifier=[NSString stringWithFormat:@"battery-%p",self];
-        id e=[[(id)elementClass alloc] initWithIdentifier:self contentProvider:self];
-        if (!e || ![e isKindOfClass:elementClass]) return;
-        objc_setAssociatedObject(e,&haoge_springtwelve_battery_clientKey,self.clientIdentifier,OBJC_ASSOCIATION_COPY_NONATOMIC);
-        objc_setAssociatedObject(e,&haoge_springtwelve_battery_identifierKey,self.elementIdentifier,OBJC_ASSOCIATION_COPY_NONATOMIC);
-        for (NSString *name in @[@"setMinimumSupportedLayoutMode:",@"setPreferredLayoutMode:",@"setMaximumSupportedLayoutMode:"]) {
-            SEL s=NSSelectorFromString(name);
-            if ([e respondsToSelector:s]) ((void(*)(id,SEL,long long))objc_msgSend)(e,s,3);
+        NSTimeInterval seconds=duration ? duration.doubleValue : 8.0;
+        HaogeSpringTwelveBatteryApertureProvider *provider=[HaogeSpringTwelveBatteryApertureProvider new];
+        provider.haoge_springtwelve_battery_view=self.haoge_springtwelve_battery_contentView;
+        id e=HaogeSpringTwelveBatteryApertureCreate(base,provider,seconds);
+        if (!e || !HaogeSpringTwelveBatteryApertureValidate(e)) {
+            NSLog(@"[HaogeSpringTwelve battery-aperture-v2] contract rejected; not registered");
+            self.haoge_springtwelve_battery_contentView=nil; self.haoge_springtwelve_battery_text=nil;
+            return;
         }
+        NSMethodSignature *signature=[controller methodSignatureForSelector:reg];
+        if (!signature || signature.numberOfArguments!=3 || strcmp(signature.methodReturnType,@encode(id)) ||
+            strcmp([signature getArgumentTypeAtIndex:2],@encode(id))) return;
         id a=((id(*)(id,SEL,id))objc_msgSend)(controller,reg,e);
         if (!a) return;
         self.haoge_springtwelve_battery_element=e; self.haoge_springtwelve_battery_assertion=a;
@@ -153,10 +137,15 @@ static Class haoge_springtwelve_battery_elementClass(Class base) {
     [self.haoge_springtwelve_battery_dismissTimer invalidate]; self.haoge_springtwelve_battery_dismissTimer=nil;
     BOOL was=self.haoge_springtwelve_battery_visible; self.haoge_springtwelve_battery_visible=NO;
     id a=self.haoge_springtwelve_battery_assertion; self.haoge_springtwelve_battery_assertion=nil;
-    self.haoge_springtwelve_battery_element=nil; self.haoge_springtwelve_battery_contentView=nil; self.haoge_springtwelve_battery_text=nil;
+    // Invalidation may synchronously read content. Keep the old element (and its
+    // independently owned provider/view) alive through that call and callbacks.
+    __attribute__((objc_precise_lifetime)) id oldElement=self.haoge_springtwelve_battery_element;
+    self.haoge_springtwelve_battery_element=nil;
     SEL s=NSSelectorFromString(@"invalidateWithReason:");
     if ([a respondsToSelector:s]) ((void(*)(id,SEL,id))objc_msgSend)(a,s,@"Battery information dismissed");
     else { s=NSSelectorFromString(@"invalidate"); if ([a respondsToSelector:s]) ((void(*)(id,SEL))objc_msgSend)(a,s); }
+    (void)oldElement;
+    self.haoge_springtwelve_battery_contentView=nil; self.haoge_springtwelve_battery_text=nil;
     if (notify&&was&&self.haoge_springtwelve_battery_didDismiss) self.haoge_springtwelve_battery_didDismiss();
 }
 @end
