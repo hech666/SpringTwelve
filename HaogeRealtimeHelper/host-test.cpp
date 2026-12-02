@@ -109,6 +109,19 @@ int main(int argc,char **argv){
         drain(e,true);assert(e.error()==51);expectFailure(root,"insufficient-stable-window",e,51,0,0,0,f);
     }
     {
+        // Mirrors the device's no-stable-window path: bounded lookahead expires
+        // while both streams keep individually valid sample cadence.
+        Ring a,b;assert(a.allocate()&&b.allocate());FILE *f=output(root,"startup-lookahead-exhausted");Encoder e(a,b,f);assert(e.initialize());
+        int64_t h=0;
+        for(unsigned j=0;j<24;j++){
+            if(j)h+=1024+((j&1)?200:-200);
+            assert(push(a,1024,base+(double)h/Rate,(double)j*1024));
+            assert(push(b,1024,base+(double)h/Rate,50000.+(double)j*1024));drain(e);
+            if(e.error())break;
+        }
+        assert(e.error()==34);expectFailure(root,"startup-lookahead-exhausted",e,34,0,0,0,f);
+    }
+    {
         Ring a,b;assert(a.allocate()&&b.allocate());FILE *f=output(root,"maximum-startup-discard");Encoder e(a,b,f);assert(e.initialize());
         int64_t h=0;
         for(unsigned j=0;j<15;j++){

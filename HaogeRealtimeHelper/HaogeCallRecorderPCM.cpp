@@ -58,18 +58,45 @@ bool Encoder::prepareStartup(bool ended){
         }
     }
 
-    if(ended && depth[0]==0 && depth[1]==0)return false; // finish() retains the empty-recording error 37.
+    // Failure-only diagnostics: report timing/cadence aggregates, never PCM samples
+    // or absolute host-clock values. Keep this out of all successful-path logs.
+    auto logStartupScan=[&](const char *reason){
+        for(unsigned s=0;s<2;s++){
+            int64_t minResidual=0,maxResidual=0,bestWindow=0;
+            bool haveResidual=false,haveWindow=false;
+            uint64_t stableWindows=0;
+            for(uint64_t i=1;i<depth[s];i++){
+                int64_t residual=(mapped[s][i]-mapped[s][i-1])-(int64_t)items[s][i-1]->count;
+                if(!haveResidual){minResidual=maxResidual=residual;haveResidual=true;}
+                else{minResidual=std::min(minResidual,residual);maxResidual=std::max(maxResidual,residual);}
+            }
+            for(uint64_t i=0;i+StartupWindowBlocks<=depth[s];i++){
+                int64_t r1=(mapped[s][i+1]-mapped[s][i])-(int64_t)items[s][i]->count;
+                int64_t r2=(mapped[s][i+2]-mapped[s][i+1])-(int64_t)items[s][i+1]->count;
+                int64_t score=std::max(llabs(r1),llabs(r2));
+                if(!haveWindow || score<bestWindow){bestWindow=score;haveWindow=true;}
+                if(score<=88)stableWindows++;
+            }
+            fprintf(stderr,"[HaogeCallRecorderPCM] startup scan reason=%s stream=%u blocks=%llu frames=%llu stableAt=%d stableWindows=%llu best3MaxAbsResidual=%lld cadenceResidual=%lld..%lld\n",
+                reason,s,(unsigned long long)depth[s],(unsigned long long)samples[s],stableAt[s],
+                (unsigned long long)stableWindows,(long long)(haveWindow?bestWindow:-1),
+                (long long)(haveResidual?minResidual:0),(long long)(haveResidual?maxResidual:0));
+        }
+    };
+
+    if(ended && depth[0]==0 && depth[1]==0){logStartupScan("empty-on-stop");return false;} // finish() retains the empty-recording error 37.
     if(ended && ((depth[0]==0)!=(depth[1]==0))){
+        logStartupScan("missing-track-on-stop");
         unsigned s=depth[0]?0:1;Ring &r=*rings[s];const Block *p=nullptr;
         while((p=r.peek())){trailing+=p->count;r.pop();if(trailing>4410){failure=32;return false;}}
         return false;
     }
     if(stableAt[0]<0 || stableAt[1]<0){
-        if(ended){failure=51;fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=insufficient-stable-window blocks=%llu/%llu\n",(unsigned long long)depth[0],(unsigned long long)depth[1]);return false;}
+        if(ended){logStartupScan("ended");failure=51;fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=insufficient-stable-window blocks=%llu/%llu\n",(unsigned long long)depth[0],(unsigned long long)depth[1]);return false;}
         // Allow enough lookahead to prove a window whose first frame is still
         // inside the per-lane 250ms discard budget; never wait unboundedly.
         for(unsigned s=0;s<2;s++)if(samples[s]>MaxStartupDiscard+2ull*BlockFrames){
-            failure=34;fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=discard-limit stream=%u frames=%llu\n",s,(unsigned long long)samples[s]);return false;
+            failure=34;logStartupScan("lookahead-exhausted");fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=discard-limit stream=%u frames=%llu\n",s,(unsigned long long)samples[s]);return false;
         }
         return false;
     }
@@ -83,7 +110,7 @@ bool Encoder::prepareStartup(bool ended){
         if(offset<0){failure=31;return false;}
         discard[s]=prefix+(uint64_t)offset;
         if(discard[s]>MaxStartupDiscard){
-            failure=34;fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=discard-limit stream=%u frames=%llu max=%llu\n",s,(unsigned long long)discard[s],(unsigned long long)MaxStartupDiscard);return false;
+            failure=34;logStartupScan("discard-over-budget");fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=discard-limit stream=%u frames=%llu max=%llu\n",s,(unsigned long long)discard[s],(unsigned long long)MaxStartupDiscard);return false;
         }
         if(discard[s]>=samples[s]){
             if(ended){failure=51;fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=anchor-not-buffered stream=%u\n",s);return false;}
