@@ -21,6 +21,13 @@ int main(void) {
             CHECK(c.footerInset>=0&&2*c.footerInset<g.width);
         }
     }
+    for (int w=216;w<=390;w+=3) {
+        HaogeSpringTwelveBatteryPanelColumns c=HaogeSpringTwelveBatteryPanelColumnsMake(w,151,164);
+        CHECK(c.leftX>=15.999&&c.rightX>=c.leftX+c.leftWidth);
+        CHECK(fabs((c.leftX+c.rightX+c.rightWidth)*0.5-w*0.5)<0.00001);
+        CHECK(c.rightX+c.rightWidth<=w-15.999);
+        CHECK(c.leftWidth>0&&c.rightWidth>0);
+    }
     const double bad[]={NAN,INFINITY,-INFINITY,0,-1};
     for (unsigned i=0;i<sizeof(bad)/sizeof(bad[0]);++i) {
         HaogeSpringTwelveBatteryPanelGeometry g=HaogeSpringTwelveBatteryPanelGeometryMake(bad[i],bad[i]);

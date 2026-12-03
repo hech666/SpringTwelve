@@ -29,7 +29,6 @@
 static NSString *haoge_springtwelve_wetypeSource;
 static UIView *haoge_springtwelve_wetypeSnapshot;
 static NSMutableSet<UIView *> *haoge_springtwelve_wetypeFading;
-static id haoge_springtwelve_wetypeObserver;
 
 static void haoge_springtwelve_wetypeClear(void) {
     haoge_springtwelve_wetypeSource = nil;
@@ -152,7 +151,7 @@ static BOOL haoge_springtwelve_wetypeMethod(Class cls, NSString *selector,
             !haoge_springtwelve_wetypeMethod(settings, @"flagForActivationSetting:", "ql", YES)) return;
         // Install regardless of preference; the existing snapshot supplies a live, default-OFF switch.
         %init(HaogeSpringTwelveWeTypeVoice);
-        haoge_springtwelve_wetypeObserver = [[NSNotificationCenter defaultCenter]
+        [[NSNotificationCenter defaultCenter]
             addObserverForName:HaogeSpringTwelvePreferencesChanged object:nil
             queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
                 (void)note;

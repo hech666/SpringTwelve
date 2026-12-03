@@ -130,10 +130,6 @@ bool Encoder::prepareStartup(bool ended){
             fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=discard-limit stream=%u frames=%lld max=%llu\n",s,(long long)displacement,(unsigned long long)MaxStartupDiscard);
             return false;
         }
-        uint64_t prefix=0;int i=0;
-        while(i<(int)depth[s] && prefix+(uint64_t)items[s][i]->count<=(uint64_t)displacement){
-            prefix+=items[s][i]->count;i++;
-        }
         discard[s]=displacement;
         if(discard[s]>=samples[s]){
             if(ended){failure=51;fprintf(stderr,"[HaogeCallRecorderPCM] startup failed kind=anchor-not-buffered stream=%u\n",s);return false;}
@@ -262,7 +258,9 @@ int Encoder::pump(bool ended){
         }
         left[i]=vals[0];right[i]=vals[1];
     }
+#if defined(HAOGE_CALLRECORDER_PCM_TEST_OBSERVER)
     if(observer)observer(left,right,n,observerContext);
+#endif
     int bytes=lame_encode_buffer_ieee_float(lame,left,right,(int)n,mp3,sizeof(mp3));
     if(bytes<0 || fwrite(mp3,1,(size_t)bytes,file)!=(size_t)bytes){failure=36;return -1;}
     total+=n;consume(0,n);consume(1,n);return (int)n;

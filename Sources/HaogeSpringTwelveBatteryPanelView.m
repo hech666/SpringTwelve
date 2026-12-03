@@ -111,12 +111,17 @@
     for (UILabel *label in labels) if (!label.hidden) width=MAX(width,ceil([label sizeThatFits:CGSizeMake(CGFLOAT_MAX,18)].width));
     return width;
 }
-- (void)haoge_springtwelve_battery_layoutColumn:(UIView *)column keys:(NSArray<UILabel *> *)keys values:(NSArray<UILabel *> *)values x:(CGFloat)x width:(CGFloat)width y:(CGFloat)y height:(CGFloat)height rowHeight:(CGFloat)rowHeight {
-    column.frame=CGRectMake(x,y,width,height);
+- (CGFloat)haoge_springtwelve_battery_columnWidthWithKeys:(NSArray<UILabel *> *)keys values:(NSArray<UILabel *> *)values rowHeight:(CGFloat)rowHeight {
     UIFont *font=[UIFont monospacedDigitSystemFontOfSize:MIN(10,MAX(1,rowHeight-2)) weight:UIFontWeightMedium];
     for (NSUInteger i=0;i<keys.count;i++) keys[i].font=values[i].font=font;
-    CGFloat labelWidth=MIN(width*0.56,[self haoge_springtwelve_battery_labelWidth:keys]+3);
-    CGFloat gap=3;
+    return [self haoge_springtwelve_battery_labelWidth:keys]+6+[self haoge_springtwelve_battery_labelWidth:values];
+}
+- (void)haoge_springtwelve_battery_layoutColumn:(UIView *)column keys:(NSArray<UILabel *> *)keys values:(NSArray<UILabel *> *)values x:(CGFloat)x width:(CGFloat)width y:(CGFloat)y height:(CGFloat)height rowHeight:(CGFloat)rowHeight {
+    column.frame=CGRectMake(x,y,width,height);
+    CGFloat keyWidth=[self haoge_springtwelve_battery_labelWidth:keys]+3;
+    CGFloat valueWidth=[self haoge_springtwelve_battery_labelWidth:values];
+    CGFloat gap=3,scale=MIN(1,MAX(0,width-gap)/MAX(1,keyWidth+valueWidth));
+    CGFloat labelWidth=keyWidth*scale;
     for (NSUInteger i=0;i<keys.count;i++) {
         CGFloat rowY=i*rowHeight;
         keys[i].frame=CGRectMake(0,rowY,labelWidth,rowHeight);
@@ -132,10 +137,12 @@
     // Reserve the aperture top obstruction and rounded bottom corners.
     self.haoge_springtwelve_battery_titleLabel.frame=CGRectMake(horizontal,8,MAX(1,width*0.5-horizontal-8),titleHeight);
     CGFloat bodyY=g.bodyY,bodyHeight=g.bodyHeight;
-    CGFloat gap=9,columnWidth=MAX(1,(width-2*horizontal-gap)/2);
     CGFloat rowHeight=g.rowHeight;
-    [self haoge_springtwelve_battery_layoutColumn:self.haoge_springtwelve_battery_leftColumn keys:self.haoge_springtwelve_battery_leftKeys values:self.haoge_springtwelve_battery_leftValues x:horizontal width:columnWidth y:bodyY height:bodyHeight rowHeight:rowHeight];
-    [self haoge_springtwelve_battery_layoutColumn:self.haoge_springtwelve_battery_rightColumn keys:self.haoge_springtwelve_battery_rightKeys values:self.haoge_springtwelve_battery_rightValues x:horizontal+columnWidth+gap width:columnWidth y:bodyY height:bodyHeight rowHeight:rowHeight];
+    CGFloat leftNatural=[self haoge_springtwelve_battery_columnWidthWithKeys:self.haoge_springtwelve_battery_leftKeys values:self.haoge_springtwelve_battery_leftValues rowHeight:rowHeight];
+    CGFloat rightNatural=[self haoge_springtwelve_battery_columnWidthWithKeys:self.haoge_springtwelve_battery_rightKeys values:self.haoge_springtwelve_battery_rightValues rowHeight:rowHeight];
+    HaogeSpringTwelveBatteryPanelColumns columns=HaogeSpringTwelveBatteryPanelColumnsMake(width,leftNatural,rightNatural);
+    [self haoge_springtwelve_battery_layoutColumn:self.haoge_springtwelve_battery_leftColumn keys:self.haoge_springtwelve_battery_leftKeys values:self.haoge_springtwelve_battery_leftValues x:columns.leftX width:columns.leftWidth y:bodyY height:bodyHeight rowHeight:rowHeight];
+    [self haoge_springtwelve_battery_layoutColumn:self.haoge_springtwelve_battery_rightColumn keys:self.haoge_springtwelve_battery_rightKeys values:self.haoge_springtwelve_battery_rightValues x:columns.rightX width:columns.rightWidth y:bodyY height:bodyHeight rowHeight:rowHeight];
     CGFloat footerInset=g.footerInset;
     self.haoge_springtwelve_battery_footerLabel.hidden=!footerHeight;
     self.haoge_springtwelve_battery_footerLabel.frame=CGRectMake(footerInset,g.footerY,MAX(1,width-2*footerInset),footerHeight);

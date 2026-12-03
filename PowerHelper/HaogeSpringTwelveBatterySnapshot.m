@@ -15,9 +15,6 @@ static NSArray<NSString *> *HGBatteryNumbers(void) {
              @"CurrentCapacity", @"InstantAmperage", @"Amperage", @"Voltage",
              @"Temperature", @"CycleCount", @"batteryDataCycleCount"];
 }
-static NSArray<NSString *> *HGBatteryFlags(void) {
-    return @[@"full"];
-}
 static NSArray<NSString *> *HGBatteryStrings(void) {
     return @[@"adapterType"];
 }
@@ -30,31 +27,24 @@ static BOOL HGText(id value) {
     if (![value isKindOfClass:NSString.class] || ![value length] || [value length] > 256) return NO;
     return [value rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound;
 }
-static NSDictionary *HGFilter(NSDictionary *source, NSArray *numbers, NSArray *strings, NSArray *flags) {
+static NSDictionary *HGFilter(NSDictionary *source, NSArray *numbers, NSArray *strings) {
     if (![source isKindOfClass:NSDictionary.class]) return @{};
     NSMutableDictionary *result = [NSMutableDictionary dictionary];
     for (NSString *key in numbers) if (HGNumber(source[key])) result[key] = source[key];
     for (NSString *key in strings) if (HGText(source[key])) result[key] = source[key];
-    for (NSString *key in flags) {
-        id value = source[key];
-        if ([value isKindOfClass:NSNumber.class] &&
-            (CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID() ||
-             (HGNumber(value) && ([value doubleValue] == 0 || [value doubleValue] == 1))))
-            result[key] = value;
-    }
     return result;
 }
 static NSDictionary *HGBatteryData(id source) {
     return HGFilter(source, @[@"amperage", @"voltage", @"temperature", @"CycleCount", @"cyclecount",
         @"maximumCapacityPercent", @"MaxCapacityPercent"],
-        @[], @[]);
+        @[]);
 }
 static NSDictionary *HGAdapter(id source) {
-    return HGFilter(source, @[@"Watts", @"watts"], @[@"Description", @"Name"], @[]);
+    return HGFilter(source, @[@"Watts", @"watts"], @[@"Description", @"Name"]);
 }
 static NSDictionary *HGHealth(id source) {
     NSDictionary *filtered = HGFilter(source,
-        @[@"maximumCapacityPercent", @"cycleCount", @"MaximumCapacityPercent", @"CycleCount"], @[], @[]);
+        @[@"maximumCapacityPercent", @"cycleCount", @"MaximumCapacityPercent", @"CycleCount"], @[]);
     NSMutableDictionary *result = [NSMutableDictionary dictionary];
     id percent = filtered[@"maximumCapacityPercent"] ?: filtered[@"MaximumCapacityPercent"];
     id cycles = filtered[@"cycleCount"] ?: filtered[@"CycleCount"];
@@ -71,13 +61,13 @@ static void HGCollectService(NSMutableDictionary *output, const char *name) {
     if (!service) return;
     @try {
         NSMutableDictionary *properties = [NSMutableDictionary dictionary];
-        for (NSArray *keys in @[HGBatteryNumbers(), HGBatteryStrings(), HGBatteryFlags()]) {
+        for (NSArray *keys in @[HGBatteryNumbers(), HGBatteryStrings()]) {
             for (NSString *key in keys) {
                 id value = HGProperty(service, key);
                 if (value) properties[key] = value;
             }
         }
-        [output addEntriesFromDictionary:HGFilter(properties, HGBatteryNumbers(), HGBatteryStrings(), HGBatteryFlags())];
+        [output addEntriesFromDictionary:HGFilter(properties, HGBatteryNumbers(), HGBatteryStrings())];
         NSDictionary *battery = HGBatteryData(HGProperty(service, @"BatteryData"));
         if (battery.count) {
             NSMutableDictionary *merged = [output[@"BatteryData"] mutableCopy] ?: [NSMutableDictionary dictionary];

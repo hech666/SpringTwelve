@@ -22,9 +22,7 @@ static BOOL haoge_springtwelve_battery_originalMonitoring;
 static BOOL haoge_springtwelve_battery_monitoringChanged;
 static BOOL haoge_springtwelve_battery_endingPresentation;
 static BOOL haoge_springtwelve_battery_protectedDataRevoked;
-static BOOL haoge_springtwelve_battery_darwinRegistered;
 static char haoge_springtwelve_battery_darwinIdentity;
-static NSMutableArray<id> *haoge_springtwelve_battery_observers;
 
 static BOOL haoge_springtwelve_battery_boolMethod(Method method) {
     if (!method || method_getNumberOfArguments(method) != 2) return NO;
@@ -128,7 +126,7 @@ static void haoge_springtwelve_battery_requestSample(NSUInteger generation) {
                 }
                 [haoge_springtwelve_battery_overlay haoge_springtwelve_battery_updateWithLeftRows:haoge_springtwelve_battery_presentationRows(snapshot)
                     rightRows:HaogeSpringTwelveBatterySystemInfoRows() title:@"电池与设备信息"
-                    footer:@"快充基于电池侧电压×电流；适配器额定功率单列。CPU频率为静态表。" duration:nil];
+                    footer:@"快充基于电池侧电压×电流；适配器额定功率单列。CPU频率为静态表。"];
             });
         }
     });
@@ -210,15 +208,12 @@ void HaogeSpringTwelveBatteryStart(void) {
     });
     (void)HaogeSpringTwelveBatteryConfig.haoge_springtwelve_battery_shared;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-    haoge_springtwelve_battery_observers = [NSMutableArray array];
-    id token = [center addObserverForName:HaogeSpringTwelvePreferencesChanged object:nil
+    [center addObserverForName:HaogeSpringTwelvePreferencesChanged object:nil
         queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { haoge_springtwelve_battery_preferencesChanged(note); }];
-    [haoge_springtwelve_battery_observers addObject:token];
     for (NSString *name in @[@"SBLockScreenManagerDidLockNotification", @"SBLockScreenManagerDidUnlockNotification",
         UIApplicationProtectedDataWillBecomeUnavailable, UIApplicationProtectedDataDidBecomeAvailable]) {
-        token = [center addObserverForName:name object:nil queue:NSOperationQueue.mainQueue
+        [center addObserverForName:name object:nil queue:NSOperationQueue.mainQueue
             usingBlock:^(NSNotification *note) { haoge_springtwelve_battery_securityStateChanged(note); }];
-        [haoge_springtwelve_battery_observers addObject:token];
     }
     CFNotificationCenterRef darwin = CFNotificationCenterGetDarwinNotifyCenter();
     CFNotificationCenterAddObserver(darwin, &haoge_springtwelve_battery_darwinIdentity,
@@ -227,19 +222,6 @@ void HaogeSpringTwelveBatteryStart(void) {
     CFNotificationCenterAddObserver(darwin, &haoge_springtwelve_battery_darwinIdentity,
         haoge_springtwelve_battery_darwinChanged, CFSTR("com.apple.springboard.lockstate"), NULL,
         CFNotificationSuspensionBehaviorDeliverImmediately);
-    haoge_springtwelve_battery_darwinRegistered = YES;
     HaogeSpringTwelveBatteryInstallHooks();
     HaogeSpringTwelveBatteryRefreshGestures();
-}
-void HaogeSpringTwelveBatteryStop(void) {
-    if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ HaogeSpringTwelveBatteryStop(); }); return; }
-    haoge_springtwelve_battery_running = NO;
-    haoge_springtwelve_battery_endPresentation();
-    HaogeSpringTwelveBatteryStopHooks();
-    for (id token in haoge_springtwelve_battery_observers)
-        [NSNotificationCenter.defaultCenter removeObserver:token];
-    haoge_springtwelve_battery_observers = nil;
-    if (haoge_springtwelve_battery_darwinRegistered)
-        CFNotificationCenterRemoveEveryObserver(CFNotificationCenterGetDarwinNotifyCenter(), &haoge_springtwelve_battery_darwinIdentity);
-    haoge_springtwelve_battery_darwinRegistered = NO;
 }

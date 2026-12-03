@@ -8,8 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) dispatch_block_t haoge_springtwelve_battery_didDismiss;
 /// Rows are arrays of [label, value] (NSString/NSNumber); invalid cells render
 /// as an em dash. Read `visible` on main. Mutations marshal to the main queue.
-/// `duration` is in seconds: show with nil/<=0 has no automatic dismissal;
-/// update with nil preserves the original deadline, nonnil replaces it.
+/// `duration` is in seconds: show with nil/<=0 has no automatic dismissal.
+/// Updates preserve the original deadline.
 - (void)haoge_springtwelve_battery_showWithLeftRows:(NSArray<NSArray *> *)leftRows
                rightRows:(NSArray<NSArray *> *)rightRows
                    title:(nullable NSString *)title
@@ -18,8 +18,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)haoge_springtwelve_battery_updateWithLeftRows:(NSArray<NSArray *> *)leftRows
                  rightRows:(NSArray<NSArray *> *)rightRows
                      title:(nullable NSString *)title
-                    footer:(nullable NSString *)footer
-                  duration:(nullable NSNumber *)duration;
+                    footer:(nullable NSString *)footer;
 - (void)haoge_springtwelve_battery_dismiss;
 @end
 NS_ASSUME_NONNULL_END

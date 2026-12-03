@@ -49,7 +49,7 @@ jobs:
           python3 tests/haoge-power-package-tests.py
           python3 scripts/verify-wetype-voice.py
           python3 scripts/verify-haoge-recording.py
-          xcrun clang++ -std=gnu++17 -fobjc-arc -fblocks -Wall -Wextra -Werror -framework Foundation tests/haoge-voip-policy-tests.mm -o "$RUNNER_TEMP/haoge-voip-policy-tests"
+          xcrun clang++ -std=gnu++17 -fobjc-arc -fblocks -Wall -Wextra -Werror -DHAOGE_CALLRECORDER_VOIP_POLICY_TESTS -framework Foundation tests/haoge-voip-policy-tests.mm -o "$RUNNER_TEMP/haoge-voip-policy-tests"
           "$RUNNER_TEMP/haoge-voip-policy-tests"
           python3 scripts/verify-callkit-recording.py
           xcrun clang++ -std=gnu++17 -fobjc-arc -fblocks -Wall -Wextra -Werror -I Sources -framework Foundation tests/haoge-recording-filename-tests.mm -o "$RUNNER_TEMP/haoge-recording-filename-tests"
@@ -88,7 +88,7 @@ jobs:
           set -euo pipefail
           HOST_LAME="$(brew --prefix lame)"
           mkdir -p "$RUNNER_TEMP/haoge-audio-tests"
-          xcrun clang++ -std=gnu++17 -O2 -Wall -Wextra -Werror -I"$HOST_LAME/include" HaogeRealtimeHelper/HaogeCallRecorderPCM.cpp HaogeRealtimeHelper/host-test.cpp -L"$HOST_LAME/lib" -lmp3lame -o "$RUNNER_TEMP/haoge-audio-tests/host-test"
+          xcrun clang++ -std=gnu++17 -O2 -Wall -Wextra -Werror -DHAOGE_CALLRECORDER_PCM_TEST_OBSERVER -I"$HOST_LAME/include" HaogeRealtimeHelper/HaogeCallRecorderPCM.cpp HaogeRealtimeHelper/host-test.cpp -L"$HOST_LAME/lib" -lmp3lame -o "$RUNNER_TEMP/haoge-audio-tests/host-test"
           "$RUNNER_TEMP/haoge-audio-tests/host-test" "$RUNNER_TEMP/haoge-audio-tests"
           python3 scripts/verify-audio-host-decode.py "$RUNNER_TEMP/haoge-audio-tests"
       - name: Build arm64e RootHide package

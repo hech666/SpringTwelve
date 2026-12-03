@@ -170,8 +170,7 @@ static UIColor *HaogeSpringTwelveI27CellularColor(UIView *view) { // 0xc960
     if (color) { HaogeSpringTwelveI27CaptureCellularColor(view, color); return color; }
     return HaogeSpringTwelveI27TraitColor(view);
 }
-void HaogeSpringTwelveI27CaptureWifiColor(UIView *view, UIColor *color) { // 0x8dcc post-orig
-    (void)color;
+void HaogeSpringTwelveI27RefreshWifiTint(UIView *view) { // 0x8dcc post-orig
     UIImageView *overlay = HaogeSpringTwelveI27Get(view, &HaogeSpringTwelveI27WifiOverlayKey);
     if (overlay) overlay.tintColor = HaogeSpringTwelveI27WifiColor(view);
 }
@@ -396,9 +395,6 @@ void HaogeSpringTwelveI27RenderView(UIView *view) { // 0x9dc0
     }
 }
 
-void HaogeSpringTwelveI27RefreshWifiTint(UIView *view) {
-    HaogeSpringTwelveI27CaptureWifiColor(view, nil);
-}
 BOOL HaogeSpringTwelveI27IsManagedWifiImage(UIView *view) {
     return HaogeSpringTwelveI27Get(view, &HaogeSpringTwelveI27NetworkBarsKey) != nil;
 }

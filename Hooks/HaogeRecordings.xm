@@ -2,7 +2,6 @@
 #import <UIKit/UIKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
-#import <dlfcn.h>
 #import <dirent.h>
 #import <fcntl.h>
 #import <sys/stat.h>
@@ -28,7 +27,6 @@
 @implementation HaogeCallRecorderRecording
 @end
 
-static NSString * const HaogeCallRecorderRecordingStateChanged = @"com.haoge.springtwelve.recording.call-recording-state";
 static NSURL *HaogeCallRecorderRecordingsURL(void) {
     // Shared user-data path is the real mobile Documents folder on every scheme.
     NSString *path = haoge_callrecorder_recordingDirectory();
@@ -304,7 +302,6 @@ static BOOL HaogeCallRecorderDeleteRecording(HaogeCallRecorderRecording *record,
     ]];
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(haoge_callrecorder_preferencesChanged:) name:HaogeSpringTwelvePreferencesChanged object:nil];
-    [center addObserver:self selector:@selector(haoge_callrecorder_preferencesChanged:) name:HaogeCallRecorderRecordingStateChanged object:nil];
     [center addObserver:self selector:@selector(haoge_callrecorder_suspend:) name:UIApplicationWillResignActiveNotification object:nil];
     [center addObserver:self selector:@selector(haoge_callrecorder_preferencesChanged:) name:UIApplicationDidBecomeActiveNotification object:nil];
     [center addObserver:self selector:@selector(haoge_callrecorder_reload) name:HaogeCallRecorderRecordingAccessReady object:nil];
@@ -480,15 +477,8 @@ static BOOL HaogeCallRecorderDeleteRecording(HaogeCallRecorderRecording *record,
                     activity.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(owner.view.bounds), CGRectGetMaxY(owner.view.bounds) - 40, 1, 1);
                     [owner presentViewController:activity animated:YES completion:nil];
                 } else {
-                    // Runtime lookup avoids requiring an AVFoundation Makefile/linker change.
-                    static Class HaogeCallRecorderAudioPlayerClass;
-                    static dispatch_once_t once;
-                    dispatch_once(&once, ^{
-                        dlopen("/System/Library/Frameworks/AVFoundation.framework/AVFoundation", RTLD_LAZY | RTLD_LOCAL);
-                        HaogeCallRecorderAudioPlayerClass = NSClassFromString(@"AVAudioPlayer");
-                    });
                     NSError *playerError = nil;
-                    AVAudioPlayer *player = [(AVAudioPlayer *)[HaogeCallRecorderAudioPlayerClass alloc] initWithContentsOfURL:snapshot error:&playerError];
+                    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:snapshot error:&playerError];
                     if (!player) {
                         HaogeCallRecorderRemoveRecordingSnapshot(snapshot);
                         [owner haoge_callrecorder_error:playerError.localizedDescription ?: @"系统无法解码此录音。"];

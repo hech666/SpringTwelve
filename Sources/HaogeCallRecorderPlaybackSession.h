@@ -3,7 +3,6 @@
 #import <CoreTelephony/CTCallCenter.h>
 #import <CoreTelephony/CTCall.h>
 #import <CallKit/CallKit.h>
-#import <dlfcn.h>
 
 // Main-queue, playback-only lease on MobilePhone's shared session. A call,
 // interruption, route loss or foreign category revokes it WITHOUT session writes.
@@ -32,8 +31,6 @@
 - (instancetype)init {
     if ((self = [super init])) {
         _haoge_callrecorder_cellular = [CTCallCenter new];
-        // Keep CallKit optional; no new framework link dependency or Makefile edit.
-        dlopen("/System/Library/Frameworks/CallKit.framework/CallKit", RTLD_LAZY | RTLD_LOCAL);
         _haoge_callrecorder_calls = [NSClassFromString(@"CXCallObserver") new];
         [_haoge_callrecorder_calls setDelegate:self queue:dispatch_get_main_queue()];
         __weak typeof(self) weakSelf = self;

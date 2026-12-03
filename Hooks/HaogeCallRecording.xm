@@ -74,9 +74,7 @@ static void HaogeCallRecorderRecordLog(NSString *format, ...) {
     }
 }
 
-static NSString * const HaogeCallRecorderRecordingStateChanged = @"com.haoge.springtwelve.recording.call-recording-state";
 static CFStringRef HaogeCallRecorderCallStatusNotification;
-static CFStringRef HaogeCallRecorderCallIdentificationNotification;
 
 typedef NS_ENUM(NSUInteger, HaogeCallRecorderSessionSource) {
     HaogeCallRecorderSessionSourceNone = 0,
@@ -369,9 +367,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
         HaogeCallRecorderCTGetDefault getDefault = handle ? (HaogeCallRecorderCTGetDefault)dlsym(handle, "CTTelephonyCenterGetDefault") : NULL;
         HaogeCallRecorderCTAddObserver addObserver = handle ? (HaogeCallRecorderCTAddObserver)dlsym(handle, "CTTelephonyCenterAddObserver") : NULL;
         CFStringRef *statusName = handle ? (CFStringRef *)dlsym(handle, "kCTCallStatusChangeNotification") : NULL;
-        CFStringRef *identificationName = handle ? (CFStringRef *)dlsym(handle, "kCTCallIdentificationChangeNotification") : NULL;
         HaogeCallRecorderCallStatusNotification = statusName ? *statusName : NULL;
-        HaogeCallRecorderCallIdentificationNotification = identificationName ? *identificationName : NULL;
         if (!getDefault || !addObserver || !HaogeCallRecorderCallStatusNotification) {
             HaogeCallRecorderRecordLog(@"CoreTelephony observer unavailable");
             return;
@@ -379,9 +375,6 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
         CFNotificationCenterRef center = getDefault();
         addObserver(center, NULL, (HaogeCallRecorderCTCallback)HaogeCallRecorderCallNotification,
                     HaogeCallRecorderCallStatusNotification, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
-        if (HaogeCallRecorderCallIdentificationNotification)
-            addObserver(center, NULL, (HaogeCallRecorderCTCallback)HaogeCallRecorderCallNotification,
-                        HaogeCallRecorderCallIdentificationNotification, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
         HaogeCallRecorderRecordLog(@"CoreTelephony observer installed");
     });
 }
@@ -544,7 +537,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
             if (restartCellular && cellularConnected && HaogeSpringTwelveOn(@"callRecordingEnabled"))
                 [self haoge_callrecorder_startLocked];
             dispatch_async(dispatch_get_main_queue(), ^{
-                if(valid){[self->_haoge_callrecorder_indicator haoge_callrecorder_showSaved];[[NSNotificationCenter defaultCenter]postNotificationName:HaogeCallRecorderRecordingStateChanged object:nil];}
+                if(valid)[self->_haoge_callrecorder_indicator haoge_callrecorder_showSaved];
                 else [self->_haoge_callrecorder_indicator haoge_callrecorder_showFailure:@"实时采集未完成，请查诊断"];
             });
         });

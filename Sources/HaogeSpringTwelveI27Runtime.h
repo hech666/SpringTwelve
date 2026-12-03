@@ -32,14 +32,9 @@ FOUNDATION_EXPORT void HaogeSpringTwelveI27CaptureSTUICellularColor(UIView * _Nu
 FOUNDATION_EXPORT void HaogeSpringTwelveI27CaptureUIKitCellularColor(UIView * _Nullable view,
                                                     UIColor * _Nullable color);
 
-// STUI WifiSignalView's post-orig 0x8dcc behavior: tint an EXISTING WiFi overlay
+// STUI WifiSignalView's post-orig behavior: tint an EXISTING WiFi overlay
 // using the current color-selection chain; do not create/cache/render a glyph.
-// The supplied color is deliberately unused by the observed post-orig path.
 // UIKit WifiSignalView setActiveColor: instead calls RenderView after orig.
-FOUNDATION_EXPORT void HaogeSpringTwelveI27CaptureWifiColor(UIView * _Nullable view,
-                                           UIColor * _Nullable color);
-// Preferred hook-facing spelling; same post-orig operation without a dummy arg.
-// The arm64 selector-key load at 0x8df0 resolves to 0x14568, not 0x14570.
 FOUNDATION_EXPORT void HaogeSpringTwelveI27RefreshWifiTint(UIView * _Nullable view);
 
 // Execute the original initial-refresh block body on its caller's thread.

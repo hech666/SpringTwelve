@@ -1,3 +1,6 @@
+#ifndef HAOGE_CALLRECORDER_VOIP_POLICY_TESTS
+#error "Compile policy tests with HAOGE_CALLRECORDER_VOIP_POLICY_TESTS"
+#endif
 #import <Foundation/Foundation.h>
 #import "../Sources/HaogeCallRecorderVoIPPolicy.h"
 #include <stdio.h>

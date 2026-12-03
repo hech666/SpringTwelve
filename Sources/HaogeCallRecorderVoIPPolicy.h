@@ -23,12 +23,16 @@ typedef NS_ENUM(NSInteger, HaogeCallRecorderVoIPAction) {
                                                      cellular:(BOOL)cellularActive
                                                       enabled:(BOOL)enabled;
 - (void)haoge_callrecorder_updateConnectedUUIDs:(NSSet<NSUUID *> *)activeUUIDs;
+#if defined(HAOGE_CALLRECORDER_VOIP_POLICY_TESTS)
 - (HaogeCallRecorderVoIPAction)haoge_callrecorder_observeCellularActive:(BOOL)cellularActive;
 - (HaogeCallRecorderVoIPAction)haoge_callrecorder_preferenceEnabled:(BOOL)enabled;
+#endif
 - (void)haoge_callrecorder_sessionStartedForUUID:(NSUUID *)uuid;
 - (void)haoge_callrecorder_clearPendingSession;
 - (void)haoge_callrecorder_sessionStoppedForUUID:(NSUUID *)uuid;
+#if defined(HAOGE_CALLRECORDER_VOIP_POLICY_TESTS)
 - (BOOL)haoge_callrecorder_ownsUUID:(NSUUID *)uuid;
+#endif
 - (HaogeCallRecorderVoIPAction)haoge_callrecorder_reconcileActiveUUIDs:(NSSet<NSUUID *> *)activeUUIDs
                                                              cellular:(BOOL)cellularActive
                                                               enabled:(BOOL)enabled;
@@ -80,6 +84,7 @@ typedef NS_ENUM(NSInteger, HaogeCallRecorderVoIPAction) {
     _haoge_callrecorder_calls=snapshot;
 }
 
+#if defined(HAOGE_CALLRECORDER_VOIP_POLICY_TESTS)
 - (HaogeCallRecorderVoIPAction)haoge_callrecorder_observeCellularActive:(BOOL)cellularActive {
     return cellularActive && _haoge_callrecorder_ownerUUID && _haoge_callrecorder_sessionStarted
         ? HaogeCallRecorderVoIPActionStop : HaogeCallRecorderVoIPActionNone;
@@ -89,6 +94,7 @@ typedef NS_ENUM(NSInteger, HaogeCallRecorderVoIPAction) {
     return !enabled && _haoge_callrecorder_ownerUUID && _haoge_callrecorder_sessionStarted
         ? HaogeCallRecorderVoIPActionStop : HaogeCallRecorderVoIPActionNone;
 }
+#endif
 
 - (void)haoge_callrecorder_sessionStartedForUUID:(NSUUID *)uuid {
     if (!uuid) uuid = _haoge_callrecorder_pendingUUID;
@@ -108,9 +114,11 @@ typedef NS_ENUM(NSInteger, HaogeCallRecorderVoIPAction) {
     }
 }
 
+#if defined(HAOGE_CALLRECORDER_VOIP_POLICY_TESTS)
 - (BOOL)haoge_callrecorder_ownsUUID:(NSUUID *)uuid {
     return _haoge_callrecorder_sessionStarted && [_haoge_callrecorder_ownerUUID isEqual:uuid];
 }
+#endif
 - (HaogeCallRecorderVoIPAction)haoge_callrecorder_reconcileActiveUUIDs:(NSSet<NSUUID *> *)activeUUIDs
                                                              cellular:(BOOL)cellularActive
                                                               enabled:(BOOL)enabled {

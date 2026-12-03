@@ -46,11 +46,14 @@ struct Ring {
 class Encoder {
     Ring &a,&b; FILE *file; lame_t lame=nullptr;
 public:
-    // Optional host-test-only observation point. Production callers leave it null;
-    // it runs after lane mixing and before the encoder call, with no allocation.
+#if defined(HAOGE_CALLRECORDER_PCM_TEST_OBSERVER)
+    // Test-only observation point for exact pre-encoder lane comparisons.
     using PairObserver=void (*)(const float *,const float *,unsigned,void *);
+#endif
 private:
+#if defined(HAOGE_CALLRECORDER_PCM_TEST_OBSERVER)
     PairObserver observer=nullptr; void *observerContext=nullptr;
+#endif
     const Block *block[2]={nullptr,nullptr}; unsigned cursor[2]={0,0},initialCursor[2]={0,0};
     int64_t start[2]={0,0},expected[2]={0,0}; double nextSample[2]={0,0}; bool seen[2]={false,false};
     // sampleTime supplies the logical frame cursor; host time only estimates and
@@ -65,7 +68,11 @@ private:
     bool load(unsigned s);
     void consume(unsigned s,unsigned n);
 public:
+#if defined(HAOGE_CALLRECORDER_PCM_TEST_OBSERVER)
     Encoder(Ring &down,Ring &up,FILE *output,PairObserver pairObserver=nullptr,void *context=nullptr):a(down),b(up),file(output),observer(pairObserver),observerContext(context){}
+#else
+    Encoder(Ring &down,Ring &up,FILE *output):a(down),b(up),file(output){}
+#endif
     ~Encoder(){if(lame)lame_close(lame);}
     bool initialize();
     // Returns number of paired frames, 0 when waiting, -1 on failure. Main thread only.

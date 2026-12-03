@@ -33,7 +33,7 @@ static NSTimer *haoge_springtwelve_battery_retryTimer;
 static NSUInteger haoge_springtwelve_battery_retryCount;
 static BOOL haoge_springtwelve_battery_hooksActive;
 static BOOL haoge_springtwelve_battery_installing;
-static NSMutableArray *haoge_springtwelve_battery_observerTokens;
+static BOOL haoge_springtwelve_battery_observersInstalled;
 static Class haoge_springtwelve_battery_hookedClasses[HAOGE_BATTERY_CLASS_COUNT];
 static BOOL haoge_springtwelve_battery_hookAttempted[HAOGE_BATTERY_CLASS_COUNT][3];
 static BOOL haoge_springtwelve_battery_hookSucceeded[HAOGE_BATTERY_CLASS_COUNT][3];
@@ -328,26 +328,18 @@ static void haoge_springtwelve_battery_hooksBundleDidLoad(__unused NSNotificatio
         haoge_springtwelve_battery_retryCount = 0;
     haoge_springtwelve_battery_installPass();
 }
-static void haoge_springtwelve_battery_removeObservers(void) {
-    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-    for (id token in haoge_springtwelve_battery_observerTokens) [center removeObserver:token];
-    [haoge_springtwelve_battery_observerTokens removeAllObjects];
-    haoge_springtwelve_battery_observerTokens = nil;
-}
 static void haoge_springtwelve_battery_installObservers(void) {
-    if (haoge_springtwelve_battery_observerTokens) return;
-    haoge_springtwelve_battery_observerTokens = [NSMutableArray array];
+    if (haoge_springtwelve_battery_observersInstalled) return;
+    haoge_springtwelve_battery_observersInstalled = YES;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-    id preferencesToken = [center addObserverForName:HaogeSpringTwelvePreferencesChanged object:nil
+    [center addObserverForName:HaogeSpringTwelvePreferencesChanged object:nil
         queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) {
             if (haoge_springtwelve_battery_hooksActive) HaogeSpringTwelveBatteryRefreshGestures();
         }];
-    id bundleToken = [center addObserverForName:NSBundleDidLoadNotification object:nil
+    [center addObserverForName:NSBundleDidLoadNotification object:nil
         queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
             haoge_springtwelve_battery_hooksBundleDidLoad(note);
         }];
-    if (preferencesToken) [haoge_springtwelve_battery_observerTokens addObject:preferencesToken];
-    if (bundleToken) [haoge_springtwelve_battery_observerTokens addObject:bundleToken];
 }
 
 void HaogeSpringTwelveBatteryRefreshGestures(void) {
@@ -374,17 +366,4 @@ void HaogeSpringTwelveBatteryInstallHooks(void) {
     haoge_springtwelve_battery_installObservers();
     haoge_springtwelve_battery_installPass();
     HaogeSpringTwelveBatteryRefreshGestures();
-}
-void HaogeSpringTwelveBatteryStopHooks(void) {
-    if (!NSThread.isMainThread) {
-        dispatch_sync(dispatch_get_main_queue(), ^{ HaogeSpringTwelveBatteryStopHooks(); });
-        return;
-    }
-    haoge_springtwelve_battery_hooksActive = NO;
-    haoge_springtwelve_battery_invalidateRetryTimer();
-    haoge_springtwelve_battery_retryCount = 0;
-    haoge_springtwelve_battery_removeObservers();
-    for (UIView *view in haoge_springtwelve_battery_views.keyEnumerator.allObjects)
-        haoge_springtwelve_battery_removeOwnedGestures(view);
-    // Weak keys only: preserve known views for immediate Stop/Start restoration.
 }

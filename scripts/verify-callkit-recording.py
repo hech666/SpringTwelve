@@ -25,4 +25,19 @@ for marker in ('voipEnabled=%d cellularActive=%d ctCalls=%ld', 'phoneEnabled=%d 
     assert marker in hook,('missing runtime gate diagnostic',marker)
 pcm=(R/'HaogeRealtimeHelper/HaogeCallRecorderPCM.cpp').read_text()
 assert 'kind=sample' in pcm and 'kind=host-drift' in pcm
+call_browser=(R/'Hooks/HaogeRecordings.xm').read_text()
+playback=(R/'Sources/HaogeCallRecorderPlaybackSession.h').read_text()
+assert 'CallIdentification' not in hook and 'kCTCallIdentificationChangeNotification' not in hook
+assert 'RecordingStateChanged' not in hook+call_browser and 'call-recording-state' not in hook+call_browser
+assert 'postNotificationName:HaogeCallRecorderRecordingStateChanged' not in hook
+assert '#import <dlfcn.h>' not in call_browser and 'AVAudioPlayerClass' not in call_browser
+assert 'dlopen("/System/Library/Frameworks/AVFoundation.framework/AVFoundation"' not in call_browser
+assert '[[AVAudioPlayer alloc] initWithContentsOfURL:snapshot error:&playerError]' in call_browser
+assert '#import <dlfcn.h>' not in playback and 'dlopen("/System/Library/Frameworks/CallKit.framework/CallKit"' not in playback
+policy_text=policy
+assert policy_text.count('defined(HAOGE_CALLRECORDER_VOIP_POLICY_TESTS)')==4
+pcm_header=(R/'HaogeRealtimeHelper/HaogeCallRecorderPCM.h').read_text()
+assert pcm.count('HAOGE_CALLRECORDER_PCM_TEST_OBSERVER')==1 and pcm_header.count('HAOGE_CALLRECORDER_PCM_TEST_OBSERVER')==3
+assert 'uint64_t prefix=0' not in pcm and 'PairObserver' not in pcm.replace('HAOGE_CALLRECORDER_PCM_TEST_OBSERVER','')
+print('PASS A1-A4/B1 source cleanup and test-only compile boundaries')
 print('PASS default-off CallKit key, connected-call snapshot, UUID ownership, gate diagnostics and existing MP3 helper integration')

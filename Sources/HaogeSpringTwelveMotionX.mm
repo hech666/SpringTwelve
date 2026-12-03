@@ -182,11 +182,11 @@ static void HaogeSpringTwelveMotionXBoostSpringBoard(void) {
         SEL mainDisplay = sel_registerName("mainDisplay");
         SEL initializer = sel_registerName("initWithDisplay:");
         if (!displayClass || !sourceClass || !class_getClassMethod(displayClass, mainDisplay) ||
-            !class_getInstanceMethod(sourceClass, initializer)) { HaogeSpringTwelveMotionXSource = nil; return; }
+            !class_getInstanceMethod(sourceClass, initializer)) { return; }
         id display = ((id (*)(id, SEL))objc_msgSend)((id)displayClass, mainDisplay);
-        if (!display) { HaogeSpringTwelveMotionXSource = nil; return; }
+        if (!display) { return; }
         id allocated = ((id (*)(id, SEL))objc_msgSend)((id)sourceClass, sel_registerName("alloc"));
-        if (!allocated) { HaogeSpringTwelveMotionXSource = nil; return; }
+        if (!allocated) { return; }
         HaogeSpringTwelveMotionXSource = ((id (*)(id, SEL, id))objc_msgSend)(allocated, initializer, display);
         if (!HaogeSpringTwelveMotionXSource) return;
     }
@@ -230,7 +230,6 @@ static void HaogeSpringTwelveMotionXInstallReasons(void) {
 // 0x64fc; original branch order and early returns mirror the binary.
 static void HaogeSpringTwelveMotionXInitialize(void) {
     if (HaogeSpringTwelveMotionXProcess("replayd")) {
-        if (!HaogeSpringTwelveMotionXProcess("replayd")) return;
         HaogeSpringTwelveMotionXEnsureKeys();
         dlopen("/System/Library/Frameworks/ReplayKit.framework/ReplayKit", 5);
         dlopen("/System/Library/Frameworks/MediaToolbox.framework/MediaToolbox", 5);

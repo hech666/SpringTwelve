@@ -131,11 +131,10 @@
         if (duration) [self haoge_springtwelve_battery_setDismissAfter:duration.doubleValue];
     }];
 }
-- (void)haoge_springtwelve_battery_updateWithLeftRows:(NSArray<NSArray *> *)left rightRows:(NSArray<NSArray *> *)right title:(NSString *)title footer:(NSString *)footer duration:(NSNumber *)duration {
+- (void)haoge_springtwelve_battery_updateWithLeftRows:(NSArray<NSArray *> *)left rightRows:(NSArray<NSArray *> *)right title:(NSString *)title footer:(NSString *)footer {
     [self haoge_springtwelve_battery_onMain:^{
         if (!self.haoge_springtwelve_battery_visible) return;
         [self haoge_springtwelve_battery_updateText:left right:right title:title footer:footer];
-        if (duration) [self haoge_springtwelve_battery_setDismissAfter:duration.doubleValue];
     }];
 }
 - (void)haoge_springtwelve_battery_updateText:(NSArray *)left right:(NSArray *)right title:(NSString *)title footer:(NSString *)footer {

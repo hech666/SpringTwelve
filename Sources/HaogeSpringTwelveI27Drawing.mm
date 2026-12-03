@@ -122,12 +122,6 @@ static void HaogeSpringTwelveI27DrawCellular(CGContextRef context, NSInteger kin
     }
 }
 
-NSInteger HaogeSpringTwelveI27ClampBars(NSInteger kind, NSInteger bars) {
-    if (!HaogeSpringTwelveI27ValidKind(kind)) return NSNotFound;
-    const NSInteger maximum = kind == HaogeSpringTwelveI27GlyphKindWiFi ? 3 : 4;
-    return bars < 0 ? 0 : bars > maximum ? maximum : bars;
-}
-
 CGSize HaogeSpringTwelveI27GlyphSize(NSInteger kind, CGSize nativeBoundsSize) {
     const double epsilon = 0x1.999999999999ap-4; // 0xf020: 0.1
     if (!HaogeSpringTwelveI27ValidKind(kind) || !isfinite(nativeBoundsSize.width) ||

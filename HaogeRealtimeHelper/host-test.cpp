@@ -2,6 +2,9 @@
 // The test binary may use audio-diag61/stub on Alpine: that stub deliberately
 // replaces LAME output, so these assertions cover the synchronization/mixer
 // logic, not MP3 bitstream validity.
+#ifndef HAOGE_CALLRECORDER_PCM_TEST_OBSERVER
+#error "Compile every host-test translation unit with HAOGE_CALLRECORDER_PCM_TEST_OBSERVER"
+#endif
 #include "HaogeCallRecorderPCM.h"
 #include <algorithm>
 #include <cassert>

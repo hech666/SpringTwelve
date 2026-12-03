@@ -28,10 +28,6 @@ FOUNDATION_EXPORT UIImage * _Nullable HaogeSpringTwelveI27MakeGlyph(NSInteger ki
                                                     NSInteger bars,
                                                     CGSize drawingSize);
 
-// Pure numeric part of arm64 0xad5c: max(0,min(maximum,bars)).
-// Returns NSNotFound for invalid kind. Runtime selector/ivar lookup is external.
-FOUNDATION_EXPORT NSInteger HaogeSpringTwelveI27ClampBars(NSInteger kind, NSInteger bars);
-
 // arm64 0xb8cc only: reset transform, set zero-origin bounds, center in host
 // bounds, and bring an existing subview forward. No view creation or hiding.
 // drawing/image size <=0.1 in either dimension falls back to host.bounds.size.

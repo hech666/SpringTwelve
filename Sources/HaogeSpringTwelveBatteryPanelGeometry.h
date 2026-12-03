@@ -12,6 +12,19 @@ static inline HaogeSpringTwelveBatteryPanelContentGeometry HaogeSpringTwelveBatt
     double rowHeight=fmin(16.5,bodyHeight/(rows?rows:1));
     return (HaogeSpringTwelveBatteryPanelContentGeometry){bodyY,bodyHeight,rowHeight,footerY,footerHeight,fmin(32,fmax(0,width*0.12))};
 }
+typedef struct { double leftX, leftWidth, rightX, rightWidth; } HaogeSpringTwelveBatteryPanelColumns;
+// Center the measured label/value block as a unit, not each text cell.
+static inline HaogeSpringTwelveBatteryPanelColumns HaogeSpringTwelveBatteryPanelColumnsMake(double width, double left, double right) {
+    width=isfinite(width)?fmax(0,width):0;
+    left=isfinite(left)?fmax(1,left):1;
+    right=isfinite(right)?fmax(1,right):1;
+    double available=width-2*fmin(16,width*0.25);
+    double gap=fmin(28,available*0.1);
+    double scale=fmin(1,(available-gap)/(left+right));
+    left*=scale; right*=scale;
+    double x=(width-left-gap-right)*0.5;
+    return (HaogeSpringTwelveBatteryPanelColumns){x,left,x+left+gap,right};
+}
 typedef struct { double width, height, top, leading, bottom, trailing; } HaogeSpringTwelveBatteryPanelGeometry;
 static inline HaogeSpringTwelveBatteryPanelGeometry HaogeSpringTwelveBatteryPanelGeometryMake(double screenWidth, double screenHeight) {
     if (!isfinite(screenWidth) || screenWidth < 240) screenWidth=320;

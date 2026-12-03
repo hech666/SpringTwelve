@@ -27,7 +27,7 @@
 
 ```sh
 mkdir -p /tmp/haoge-audio-tests
-g++ -std=c++17 -O2 -Wall -Wextra -Werror \
+g++ -std=c++17 -O2 -Wall -Wextra -Werror -DHAOGE_CALLRECORDER_PCM_TEST_OBSERVER \
   -I/var/minis/workspace/audio-diag61/stub \
   HaogeRealtimeHelper/HaogeCallRecorderPCM.cpp \
   HaogeRealtimeHelper/host-test.cpp \
