@@ -22,7 +22,7 @@
     self.backgroundColor=UIColor.clearColor;
     self.clipsToBounds=YES;
     self.haoge_springtwelve_battery_titleLabel=[UILabel new];
-    self.haoge_springtwelve_battery_titleLabel.font=[UIFont boldSystemFontOfSize:13];
+    self.haoge_springtwelve_battery_titleLabel.font=[UIFont boldSystemFontOfSize:14];
     self.haoge_springtwelve_battery_titleLabel.textColor=UIColor.whiteColor;
     self.haoge_springtwelve_battery_titleLabel.numberOfLines=1;
     self.haoge_springtwelve_battery_titleLabel.adjustsFontSizeToFitWidth=YES;
@@ -37,8 +37,8 @@
     self.haoge_springtwelve_battery_rightKeys=[NSMutableArray array];
     self.haoge_springtwelve_battery_rightValues=[NSMutableArray array];
     self.haoge_springtwelve_battery_footerLabel=[UILabel new];
-    self.haoge_springtwelve_battery_footerLabel.font=[UIFont systemFontOfSize:8.5];
-    self.haoge_springtwelve_battery_footerLabel.textColor=[UIColor colorWithWhite:0.78 alpha:1];
+    self.haoge_springtwelve_battery_footerLabel.font=[UIFont systemFontOfSize:9.5];
+    self.haoge_springtwelve_battery_footerLabel.textColor=UIColor.whiteColor;
     self.haoge_springtwelve_battery_footerLabel.numberOfLines=2;
     self.haoge_springtwelve_battery_footerLabel.textAlignment=NSTextAlignmentCenter;
     self.haoge_springtwelve_battery_footerLabel.adjustsFontSizeToFitWidth=YES;
@@ -70,8 +70,9 @@
 }
 - (UILabel *)haoge_springtwelve_battery_newRowLabel:(BOOL)isKey {
     UILabel *label=[UILabel new];
-    label.font=[UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightMedium];
-    label.textColor=isKey?[UIColor colorWithWhite:0.82 alpha:1]:UIColor.whiteColor;
+    label.font=[UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium];
+    label.textColor=UIColor.whiteColor;
+    (void)isKey;
     label.numberOfLines=1;
     label.adjustsFontSizeToFitWidth=YES;
     label.minimumScaleFactor=0.65;
@@ -113,7 +114,7 @@
     return width;
 }
 - (CGFloat)haoge_springtwelve_battery_columnWidthWithKeys:(NSArray<UILabel *> *)keys values:(NSArray<UILabel *> *)values rowHeight:(CGFloat)rowHeight {
-    UIFont *font=[UIFont monospacedDigitSystemFontOfSize:MIN(11,MAX(1,rowHeight-2)) weight:UIFontWeightMedium];
+    UIFont *font=[UIFont monospacedDigitSystemFontOfSize:MIN(12,MAX(1,rowHeight-2)) weight:UIFontWeightMedium];
     for (NSUInteger i=0;i<keys.count;i++) keys[i].font=values[i].font=font;
     return [self haoge_springtwelve_battery_labelWidth:keys]+6+[self haoge_springtwelve_battery_labelWidth:values];
 }
