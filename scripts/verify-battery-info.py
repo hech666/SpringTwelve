@@ -26,10 +26,6 @@ expected = {
         'cell': 'PSSliderCell', 'label': '显示时长', 'default': 8,
         'defaults': DOMAIN, 'min': 1, 'max': 30, 'step': 1,
     },
-    'batteryInfoFastChargeWatts': {
-        'cell': 'PSSliderCell', 'label': '快充判定阈值', 'default': 20,
-        'defaults': DOMAIN, 'min': 5, 'max': 100, 'step': 5,
-    },
 }
 for key, fields in expected.items():
     assert key in keyed, f'missing battery key: {key}'
@@ -39,8 +35,11 @@ for key, fields in expected.items():
 
 assert keyed['batteryInfoEnabled']['default'] is False
 assert isinstance(keyed['batteryInfoDuration']['default'], int)
-assert isinstance(keyed['batteryInfoFastChargeWatts']['default'], int)
-for key in ('batteryInfoDuration', 'batteryInfoFastChargeWatts'):
+assert 'batteryInfoFastChargeWatts' not in keyed and 'batteryInfoFastChargeWatts' not in contract
+config = (R/'Sources/HaogeSpringTwelveBatteryConfig.m').read_text()
+assert 'batteryInfoFastChargeWatts' not in config
+assert 'self.haoge_springtwelve_battery_fastChargeWatts = 20;' in config
+for key in ('batteryInfoDuration',):
     item = keyed[key]
     assert item['min'] <= item['default'] <= item['max']
     assert (item['default'] - item['min']) % item['step'] == 0
@@ -48,11 +47,11 @@ for key in ('batteryInfoDuration', 'batteryInfoFastChargeWatts'):
 
 battery_group_indexes = [i for i, item in enumerate(items)
                          if item.get('cell') == 'PSGroupCell' and item.get('label') == '电池设备信息']
-assert battery_group_indexes == [len(items) - 4]
+assert battery_group_indexes == [len(items) - 3]
 assert items[battery_group_indexes[0]].get('footerText') == \
     '长按 0.4 秒显示；未取得数据以“—”显示；CPU 频率为型号静态值。'
-assert [item.get('key') for item in items[-3:]] == [
-    'batteryInfoEnabled', 'batteryInfoDuration', 'batteryInfoFastChargeWatts']
+assert [item.get('key') for item in items[-2:]] == [
+    'batteryInfoEnabled', 'batteryInfoDuration']
 
 source = controller_path.read_text()
 for marker in (
@@ -73,4 +72,4 @@ legacy_order = [
     'suppressActivationPrompt',
 ]
 assert [item['key'] for item in items if item.get('key')][:6] == legacy_order
-print('Battery info PASS: plist parses; domain/defaults/labels/order/footer match; switch is OFF; integer slider defaults and ranges/steps/showValue match; controller clamps/snaps and routes both numeric writes through RootListController; readiness-only (no iOS/private API execution)')
+print('Battery info PASS: plist parses; domain/defaults/labels/order/footer match; switch is OFF; integer slider defaults and ranges/steps/showValue match; controller clamps/snaps and routes duration writes through RootListController; fixed 20W threshold; readiness-only (no iOS/private API execution)')

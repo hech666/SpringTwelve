@@ -56,13 +56,11 @@ static int haoge_springtwelve_restartMotionXServices(void) {
 
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
-    if ([key isEqualToString:@"batteryInfoDuration"] ||
-        [key isEqualToString:@"batteryInfoFastChargeWatts"]) {
-        BOOL duration = [key isEqualToString:@"batteryInfoDuration"];
-        double minimum = duration ? 1.0 : 5.0;
-        double maximum = duration ? 30.0 : 100.0;
-        double step = duration ? 1.0 : 5.0;
-        double fallback = duration ? 8.0 : 20.0;
+    if ([key isEqualToString:@"batteryInfoDuration"]) {
+        double minimum = 1.0;
+        double maximum = 30.0;
+        double step = 1.0;
+        double fallback = 8.0;
         double raw = [value respondsToSelector:@selector(doubleValue)] ? [value doubleValue] : fallback;
         if (!isfinite(raw)) raw = fallback;
         raw = fmin(maximum, fmax(minimum, raw));

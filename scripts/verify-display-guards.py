@@ -24,7 +24,7 @@ assert len(legacy_switches) == 37
 assert len(source_switches) == len(legacy_switches) + 1
 assert contract['batteryInfoEnabled']=={'cell':'PSSwitchCell','defaults':'com.haoge.springtwelve','default':False}
 assert contract['batteryInfoDuration']=={'cell':'PSSliderCell','defaults':'com.haoge.springtwelve','default':8,'min':1,'max':30,'step':1}
-assert contract['batteryInfoFastChargeWatts']=={'cell':'PSSliderCell','defaults':'com.haoge.springtwelve','default':20,'min':5,'max':100,'step':5}
+assert 'batteryInfoFastChargeWatts' not in contract
 assert contract['haoge_springtwelve_voipRecordingEnabled']=={'cell':'PSSwitchCell','defaults':'com.haoge.springtwelve','default':False}
 for key in keys:
     assert contract[key]=={'cell':'PSSwitchCell','defaults':'com.haoge.springtwelve','default':False}

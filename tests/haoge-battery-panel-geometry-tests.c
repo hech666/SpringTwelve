@@ -8,7 +8,7 @@ int main(void) {
         HaogeSpringTwelveBatteryPanelGeometry g=HaogeSpringTwelveBatteryPanelGeometryMake(w,h);
         CHECK(isfinite(g.width)&&isfinite(g.height));
         CHECK(g.width>=216&&g.width<=390&&g.width<=w-24);
-        CHECK(g.height>=152&&g.height<=280&&g.height<=h*0.38+0.001);
+        CHECK(g.height>=152&&g.height<=250&&g.height<=h*0.38+0.001);
         CHECK(g.leading==g.trailing&&g.top==-2&&g.bottom<0);
         CHECK(fabs((g.leading+120)*2+(g.width-360))<0.00001);
         CHECK(fabs((g.bottom+33)+(g.height-64))<0.00001);

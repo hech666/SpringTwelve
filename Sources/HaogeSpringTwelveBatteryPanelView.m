@@ -70,7 +70,7 @@
 }
 - (UILabel *)haoge_springtwelve_battery_newRowLabel:(BOOL)isKey {
     UILabel *label=[UILabel new];
-    label.font=[UIFont monospacedDigitSystemFontOfSize:10 weight:UIFontWeightMedium];
+    label.font=[UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightMedium];
     label.textColor=isKey?[UIColor colorWithWhite:0.82 alpha:1]:UIColor.whiteColor;
     label.numberOfLines=1;
     label.adjustsFontSizeToFitWidth=YES;
@@ -113,7 +113,7 @@
     return width;
 }
 - (CGFloat)haoge_springtwelve_battery_columnWidthWithKeys:(NSArray<UILabel *> *)keys values:(NSArray<UILabel *> *)values rowHeight:(CGFloat)rowHeight {
-    UIFont *font=[UIFont monospacedDigitSystemFontOfSize:MIN(10,MAX(1,rowHeight-2)) weight:UIFontWeightMedium];
+    UIFont *font=[UIFont monospacedDigitSystemFontOfSize:MIN(11,MAX(1,rowHeight-2)) weight:UIFontWeightMedium];
     for (NSUInteger i=0;i<keys.count;i++) keys[i].font=values[i].font=font;
     return [self haoge_springtwelve_battery_labelWidth:keys]+6+[self haoge_springtwelve_battery_labelWidth:values];
 }

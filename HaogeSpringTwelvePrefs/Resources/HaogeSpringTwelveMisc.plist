@@ -124,26 +124,6 @@
 			<key>showValue</key>
 			<true/>
 		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>label</key>
-			<string>快充判定阈值</string>
-			<key>key</key>
-			<string>batteryInfoFastChargeWatts</string>
-			<key>defaults</key>
-			<string>com.haoge.springtwelve</string>
-			<key>default</key>
-			<integer>20</integer>
-			<key>min</key>
-			<integer>5</integer>
-			<key>max</key>
-			<integer>100</integer>
-			<key>step</key>
-			<integer>5</integer>
-			<key>showValue</key>
-			<true/>
-		</dict>
 	</array>
 </dict>
 </plist>

@@ -140,7 +140,7 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>label</key>
-			<string>其他 App 通话接通自动录音</string>
+			<string>微信CallKit 通话自动录音</string>
 			<key>key</key>
 			<string>haoge_springtwelve_voipRecordingEnabled</string>
 			<key>defaults</key>

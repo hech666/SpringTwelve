@@ -47,7 +47,6 @@ HaogeSpringTwelveBatteryInfoSnapshot *HaogeSpringTwelveBatteryInfoSnapshotFromDi
     NSDictionary *adapter=[battery[@"adapterDetails"] isKindOfClass:NSDictionary.class] ? battery[@"adapterDetails"] : @{};
 
     NSNumber *design=HaogeSpringTwelveBatteryNormalizedNumber(battery,@[@"AppleRawDesignCapacity",@"DesignCapacity"],HaogeSpringTwelveBatteryPositiveCapacityMAh);
-    NSNumber *full=HaogeSpringTwelveBatteryNormalizedNumber(battery,@[@"AppleRawMaxCapacity",@"MaxCapacity",@"NominalChargeCapacity"],HaogeSpringTwelveBatteryPositiveCapacityMAh);
     NSNumber *nominal=HaogeSpringTwelveBatteryNormalizedNumber(battery,@[@"NominalChargeCapacity"],HaogeSpringTwelveBatteryPositiveCapacityMAh);
     NSNumber *current=HaogeSpringTwelveBatteryNormalizedNumber(battery,@[@"AppleRawCurrentCapacity"],HaogeSpringTwelveBatteryCapacityMAh);
     NSNumber *amperage=HaogeSpringTwelveBatteryNormalizedNumber(battery,@[@"InstantAmperage",@"Amperage"],HaogeSpringTwelveBatteryFiniteValue);
@@ -59,11 +58,10 @@ HaogeSpringTwelveBatteryInfoSnapshot *HaogeSpringTwelveBatteryInfoSnapshotFromDi
     NSNumber *cycles=HaogeSpringTwelveBatteryNormalizedNumber(bd,@[@"CycleCount",@"cyclecount"],HaogeSpringTwelveBatteryCycleCount);
     if (!cycles) cycles=HaogeSpringTwelveBatteryNormalizedNumber(battery,@[@"batteryDataCycleCount",@"CycleCount"],HaogeSpringTwelveBatteryCycleCount);
     if (!cycles) cycles=HaogeSpringTwelveBatteryNormalizedNumber(health,@[@"cycleCount"],HaogeSpringTwelveBatteryCycleCount);
-    NSNumber *healthPct=HaogeSpringTwelveBatteryNormalizedNumber(health,@[@"maximumCapacityPercent"],HaogeSpringTwelveBatteryPositiveValue);
-    if (!healthPct) healthPct=HaogeSpringTwelveBatteryNormalizedNumber(bd,@[@"maximumCapacityPercent",@"MaxCapacityPercent"],HaogeSpringTwelveBatteryPositiveValue);
-    /* Normalize each capacity before the ratio: mixed raw scales must not leak. */
-    if (!healthPct && full && design) {
-        double percent=HaogeSpringTwelveBatteryPositiveValue(full.doubleValue/design.doubleValue*100.0);
+    NSNumber *healthPct=nil;
+    // Use the same normalized capacities as the two displayed capacity rows.
+    if (nominal && design) {
+        double percent=HaogeSpringTwelveBatteryPositiveValue(nominal.doubleValue/design.doubleValue*100.0);
         if (isfinite(percent)) healthPct=@(percent);
     }
     NSString *adapterType=HaogeSpringTwelveBatteryText(battery,@[@"adapterType"]);

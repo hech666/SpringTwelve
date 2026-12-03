@@ -36,10 +36,9 @@ assert [(x['key'], x['label']) for x in misc['items'] if 'key' in x] == [
     ('suppressActivationPrompt', '屏蔽激活提示'),
     ('batteryInfoEnabled', '长按电池显示设备信息'),
     ('batteryInfoDuration', '显示时长'),
-    ('batteryInfoFastChargeWatts', '快充判定阈值'),
 ]
 battery_group = [x for x in misc['items'] if x.get('cell') == 'PSGroupCell' and x.get('label') == '电池设备信息']
-assert len(battery_group) == 1 and misc['items'][-4] is battery_group[0]
+assert len(battery_group) == 1 and misc['items'][-3] is battery_group[0]
 assert battery_group[0].get('footerText') == '长按 0.4 秒显示；未取得数据以“—”显示；CPU 频率为型号静态值。'
 counts = {cell: sum(1 for value in seen.values() if value['cell'] == cell)
           for cell in sorted({value['cell'] for value in seen.values()})}

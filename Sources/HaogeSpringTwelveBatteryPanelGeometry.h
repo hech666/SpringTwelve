@@ -30,7 +30,7 @@ static inline HaogeSpringTwelveBatteryPanelGeometry HaogeSpringTwelveBatteryPane
     if (!isfinite(screenWidth) || screenWidth < 240) screenWidth=320;
     if (!isfinite(screenHeight) || screenHeight < 400) screenHeight=568;
     double width=fmin(390,screenWidth-24);
-    double height=fmin(280,screenHeight*0.38);
+    double height=fmin(250,screenHeight*0.38);
     double side=-120-(width-360)*0.5;
     return (HaogeSpringTwelveBatteryPanelGeometry){width,height,-2,side,-33-(height-64),side};
 }

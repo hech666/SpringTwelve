@@ -36,10 +36,9 @@ static id haoge_springtwelve_battery_scalar(id value) {
     HaogeSpringTwelveConfig *config = [HaogeSpringTwelveConfig haoge_springtwelve_shared];
     id enabled = haoge_springtwelve_battery_scalar([config haoge_springtwelve_valueForKey:@"batteryInfoEnabled" defaultValue:@NO]);
     id duration = haoge_springtwelve_battery_scalar([config haoge_springtwelve_valueForKey:@"batteryInfoDuration" defaultValue:@8]);
-    id watts = haoge_springtwelve_battery_scalar([config haoge_springtwelve_valueForKey:@"batteryInfoFastChargeWatts" defaultValue:@20]);
     self.haoge_springtwelve_battery_enabled = enabled ? [enabled boolValue] : NO;
     self.haoge_springtwelve_battery_durationSeconds = HaogeSpringTwelveBatteryDurationSeconds(duration ? [duration longValue] : 8);
-    self.haoge_springtwelve_battery_fastChargeWatts = HaogeSpringTwelveBatteryFastChargeThreshold(watts ? [watts longValue] : 20);
+    self.haoge_springtwelve_battery_fastChargeWatts = 20;
 }
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }
 @end
