@@ -1,6 +1,6 @@
 include HaogeSpringTwelveBuild.mk
 THEOS_PACKAGE_SCHEME ?= roothide
-INSTALL_TARGET_PROCESSES = SpringBoard MobilePhone
+INSTALL_TARGET_PROCESSES = SpringBoard MobilePhone WeChat
 
 include $(THEOS)/makefiles/common.mk
 

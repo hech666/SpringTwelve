@@ -9,6 +9,10 @@ extern "C" void HaogeSpringTwelveInstallMotionX(void);
 %ctor {
     @autoreleasepool {
         NSString *process = NSProcessInfo.processInfo.processName;
+        NSString *bundleID = NSBundle.mainBundle.bundleIdentifier;
+        if ([bundleID isEqualToString:@"com.tencent.xin"] ||
+            [process isEqualToString:@"WeChat"] ||
+            [process isEqualToString:@"MicroMessenger"]) return;
         BOOL daemon = [process isEqualToString:@"replayd"] || [process isEqualToString:@"backboardd"];
         NSBundle *bundle = NSBundle.mainBundle;
         BOOL extension = [bundle.bundlePath.pathExtension isEqualToString:@"appex"] ||

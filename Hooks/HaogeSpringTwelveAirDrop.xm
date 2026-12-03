@@ -124,6 +124,10 @@ static void HaogeSpringTwelveAirDropApply(UIActivityViewController *controller) 
     @autoreleasepool {
         if (@available(iOS 16.0, *)) {
             NSString *process = NSProcessInfo.processInfo.processName;
+            NSString *bundleID = NSBundle.mainBundle.bundleIdentifier;
+            if ([bundleID isEqualToString:@"com.tencent.xin"] ||
+                [process isEqualToString:@"WeChat"] ||
+                [process isEqualToString:@"MicroMessenger"]) return;
             if ([process isEqualToString:@"replayd"] || [process isEqualToString:@"backboardd"] ||
                 [process isEqualToString:@"druid"] || [process isEqualToString:@"pasted"]) return;
             // Load the shared sheet first, then gate each class independently.

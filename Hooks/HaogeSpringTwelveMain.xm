@@ -8,7 +8,9 @@
         if (![process isEqualToString:@"SpringBoard"] &&
             ![process isEqualToString:@"MobilePhone"] &&
             ![process isEqualToString:@"druid"] &&
-            ![process isEqualToString:@"pasted"]) return;
+            ![process isEqualToString:@"pasted"] &&
+            ![process isEqualToString:@"WeChat"] &&
+            ![process isEqualToString:@"MicroMessenger"]) return;
         [HaogeSpringTwelveConfig haoge_springtwelve_shared];
     }
 }
