@@ -51,12 +51,21 @@ static void HaogeWeChatDirectLog(NSString *format, ...) {
 
 static NSString *HaogeWeChatDirectTopController(void) {
     UIWindow *window = nil;
-    for (UIWindow *candidate in UIApplication.sharedApplication.windows) {
-        if (candidate.isKeyWindow && !candidate.hidden) { window = candidate; break; }
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *candidate in ((UIWindowScene *)scene).windows) {
+            if (candidate.isKeyWindow && !candidate.hidden) { window = candidate; break; }
+        }
+        if (window) break;
     }
     if (!window) {
-        for (UIWindow *candidate in UIApplication.sharedApplication.windows)
-            if (!candidate.hidden && candidate.alpha > 0.01 && candidate.rootViewController) { window = candidate; break; }
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if (![scene isKindOfClass:UIWindowScene.class]) continue;
+            for (UIWindow *candidate in ((UIWindowScene *)scene).windows) {
+                if (!candidate.hidden && candidate.alpha > 0.01 && candidate.rootViewController) { window = candidate; break; }
+            }
+            if (window) break;
+        }
     }
     UIViewController *controller = window.rootViewController;
     for (NSUInteger depth = 0; controller && depth < 12; ++depth) {
