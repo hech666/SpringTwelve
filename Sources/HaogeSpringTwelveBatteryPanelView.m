@@ -40,6 +40,7 @@
     self.haoge_springtwelve_battery_footerLabel.font=[UIFont systemFontOfSize:8.5];
     self.haoge_springtwelve_battery_footerLabel.textColor=[UIColor colorWithWhite:0.78 alpha:1];
     self.haoge_springtwelve_battery_footerLabel.numberOfLines=2;
+    self.haoge_springtwelve_battery_footerLabel.textAlignment=NSTextAlignmentCenter;
     self.haoge_springtwelve_battery_footerLabel.adjustsFontSizeToFitWidth=YES;
     self.haoge_springtwelve_battery_footerLabel.minimumScaleFactor=0.7;
     [self addSubview:self.haoge_springtwelve_battery_footerLabel];
@@ -133,9 +134,9 @@
     CGFloat width=CGRectGetWidth(self.bounds),height=CGRectGetHeight(self.bounds);
     NSUInteger rows=MAX(self.haoge_springtwelve_battery_leftRows.count,self.haoge_springtwelve_battery_rightRows.count);
     HaogeSpringTwelveBatteryPanelContentGeometry g=HaogeSpringTwelveBatteryPanelContentMake(width,height,(unsigned)rows,self.haoge_springtwelve_battery_footer.length>0);
-    CGFloat horizontal=16,titleHeight=20,footerHeight=g.footerHeight;
+    CGFloat horizontal=24,titleHeight=20,footerHeight=g.footerHeight;
     // Reserve the aperture top obstruction and rounded bottom corners.
-    self.haoge_springtwelve_battery_titleLabel.frame=CGRectMake(horizontal,8,MAX(1,width*0.5-horizontal-8),titleHeight);
+    self.haoge_springtwelve_battery_titleLabel.frame=CGRectMake(horizontal,14,MAX(1,width*0.5-horizontal-8),titleHeight);
     CGFloat bodyY=g.bodyY,bodyHeight=g.bodyHeight;
     CGFloat rowHeight=g.rowHeight;
     CGFloat leftNatural=[self haoge_springtwelve_battery_columnWidthWithKeys:self.haoge_springtwelve_battery_leftKeys values:self.haoge_springtwelve_battery_leftValues rowHeight:rowHeight];
