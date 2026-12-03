@@ -5,7 +5,7 @@ import hashlib, json, plistlib, re, sys
 R=Path(__file__).resolve().parent.parent
 EXPECTED={
  'HaogeRealtimeHelper/HaogeCallRecorderRealtime.mm':'bf196ce9b12b642fa3bda67135c6646e3696e20824c40e1c471cefee4525c0a2',
- 'HaogeRealtimeHelper/HaogeCallRecorderPCM.cpp':'cfe30e597710eae36df6a766b2711bb3df61c61ddd87115da6e007b8612c19a5',
+ 'HaogeRealtimeHelper/HaogeCallRecorderPCM.cpp':'fa4b86b8a3157556b9d93ac1b12fee32812b47d64eb474ef1770982a37642022',
  'HaogeRealtimeHelper/HaogeCallRecorderPCM.h':'210465b970b853a07559ca81a36636924d710e7e603e1d26d7147ee5027c0714',
  'HaogeRealtimeHelper/HaogeCallRecorderValidation.h':'df1db2a49d95824f574fc1f5a7b62849d115fc0980019ec5d6c3fe5271e87083',
  'HaogeRealtimeHelper/entitlements.plist':'8179e6921467000438f487ec7979223f1954518003c88831f3ed208563043ec3',

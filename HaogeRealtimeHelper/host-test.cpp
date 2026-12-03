@@ -75,6 +75,20 @@ static void adversarialRegressions(const std::string &root){
         }
         drain(e,true);assert(e.finish()&&e.leadingTrim()<=512&&e.frames()+e.leadingTrim()==122880);closeOutput(root,"asymmetric-common-wave",f);puts("asymmetric-common-wave: PASS bounded jitter does not become stale cross-lane drift");
     }
+    {
+        // Reproduce the device's ~647-frame differential host offset while both
+        // per-lane deviations remain under 512. Exact sampleTime pairing must
+        // finish the short clip instead of failing error 49.
+        Ring a,b;assert(a.allocate()&&b.allocate());PairCapture cap;FILE *f=output(root,"bounded-persistent-cross-offset");Encoder e(a,b,f,capturePair,&cap);assert(e.initialize());
+        for(unsigned j=0;j<28;j++){
+            double bias=j<12?0.:323.5;uint64_t pos=j*1024;
+            assert(pushTagged(a,1024,base+(pos+bias)/Rate,pos,pos,0));
+            assert(pushTagged(b,1024,base+(pos-bias)/Rate,70000+pos,pos,.1f));
+            drain(e);assert(!e.error());
+        }
+        drain(e,true);assert(e.finish()&&cap.exact&&cap.frames==28672&&e.leadingTrim()==0);
+        closeOutput(root,"bounded-persistent-cross-offset",f);puts("bounded-persistent-cross-offset: PASS 647-frame relative host bias preserves complete paired PCM");
+    }
     for(unsigned mode=0;mode<2;mode++){
         const char *name=mode?"oscillating-net-drift":"persistent-host-plateau";Ring a,b;assert(a.allocate()&&b.allocate());FILE *f=output(root,name);Encoder e(a,b,f);assert(e.initialize());double offset=0;
         for(unsigned j=0;j<80;j++){

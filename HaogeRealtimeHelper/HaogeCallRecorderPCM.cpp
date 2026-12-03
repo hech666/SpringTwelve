@@ -15,6 +15,10 @@ constexpr double StartupMaxOffsetSpread=2048.;
 constexpr double HostJumpLimit=4096.;
 constexpr double HostMaxDeviation=4096.;
 constexpr double PersistentOffsetLimit=512.;
+// Separate queues can keep a modest relative host-phase bias after anchoring.
+// Keep per-lane drift supervision strict, but don't discard a short valid clip
+// merely because the two estimates differ by roughly 15 ms.
+constexpr double PersistentCrossOffsetLimit=1024.;
 constexpr uint64_t PersistentOffsetDwell=4410;
 }
 bool Encoder::initialize(){
@@ -239,7 +243,7 @@ int Encoder::pump(bool ended){
     // still contribute exactly n paired frames, without requiring coincident
     // callback boundaries or counting one observation repeatedly as new proof.
     const double cross=drift[0]-drift[1];
-    if(fabs(cross)>PersistentOffsetLimit){
+    if(fabs(cross)>PersistentCrossOffsetLimit){
         if(cross*previousCrossDrift<=0)crossExcessFrames=0;
         crossExcessFrames+=n;
     }else crossExcessFrames=0;
