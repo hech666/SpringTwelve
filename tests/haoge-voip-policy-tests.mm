@@ -51,8 +51,16 @@ int main(void) { @autoreleasepool {
 
     HaogeCallRecorderVoIPPolicy *r=[HaogeCallRecorderVoIPPolicy new];
     check([r haoge_callrecorder_observeUUID:owner connected:YES ended:NO cellular:NO enabled:YES]==HaogeCallRecorderVoIPActionStart);
+    [r haoge_callrecorder_markPendingAttempt];
     [r haoge_callrecorder_clearPendingSession];
     check(r.haoge_callrecorder_pendingUUID==nil && r.haoge_callrecorder_ownerUUID==nil);
-    printf("PASS %u CallKit default-off, pending/owner, multi-call and reconcile checks\n",haoge_voip_test_count);
+    check([r haoge_callrecorder_observeUUID:owner connected:YES ended:NO cellular:NO enabled:YES]==HaogeCallRecorderVoIPActionNone);
+    [r haoge_callrecorder_resetAttempts];
+    check([r haoge_callrecorder_observeUUID:owner connected:YES ended:NO cellular:NO enabled:YES]==HaogeCallRecorderVoIPActionStart);
+    [r haoge_callrecorder_clearPendingSession];
+    [r haoge_callrecorder_updateConnectedUUIDs:[NSSet set]];
+    check([r haoge_callrecorder_observeUUID:owner connected:YES ended:YES cellular:NO enabled:YES]==HaogeCallRecorderVoIPActionNone);
+    check([r haoge_callrecorder_observeUUID:owner connected:YES ended:NO cellular:NO enabled:YES]==HaogeCallRecorderVoIPActionStart);
+    printf("PASS %u CallKit default-off, pending/owner, multi-call, reconcile and missed-event retry checks\n",haoge_voip_test_count);
     return 0;
 }}

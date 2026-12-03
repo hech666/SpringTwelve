@@ -17,6 +17,13 @@ assert 'haoge_callrecorder_updateConnectedUUIDs:active' in hook
 assert 'haoge_callrecorder_reconcileActiveUUIDs:active' in hook
 assert 'haoge_callrecorder_pendingUUID' in hook and 'sessionStartedForUUID:_haoge_callrecorder_voipPolicy.haoge_callrecorder_pendingUUID' in hook
 assert 'sessionStoppedForUUID:self->_haoge_callrecorder_voipPolicy.haoge_callrecorder_ownerUUID' in hook
+assert '_haoge_callrecorder_snapshotTimer' in hook and '5*NSEC_PER_SEC' in hook
+assert 'reconcileSnapshotLocked:@"observer-installed"' in hook and 'reconcileSnapshotLocked:@"preference-enabled"' in hook
+assert 'if (!calls.count) return;' in hook
+start_body=hook[hook.index('- (void)haoge_callrecorder_startLocked {'):]
+assert start_body.index('haoge_callrecorder_markPendingAttempt') < start_body.index('HaogeCallRecorderResolveHelper(@"HaogeCallRecorderRealtime")')
+assert 'haoge_callrecorder_attemptedUUIDs' in policy and 'haoge_callrecorder_markPendingAttempt' in policy
+assert 'haoge_callrecorder_resetAttempts' in policy and 'haoge_callrecorder_resetAttempts' in hook
 assert 'callRecordingEnabled' in hook and key in policy
 assert 'onHold:' not in hook and 'secondaryAudioShouldBeSilencedHint' not in hook
 assert 'MUtoolRecord' not in hook and 'MUtoolMixer' not in hook

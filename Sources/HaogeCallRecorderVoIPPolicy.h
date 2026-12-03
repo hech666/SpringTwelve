@@ -23,11 +23,13 @@ typedef NS_ENUM(NSInteger, HaogeCallRecorderVoIPAction) {
                                                      cellular:(BOOL)cellularActive
                                                       enabled:(BOOL)enabled;
 - (void)haoge_callrecorder_updateConnectedUUIDs:(NSSet<NSUUID *> *)activeUUIDs;
+- (void)haoge_callrecorder_resetAttempts;
 #if defined(HAOGE_CALLRECORDER_VOIP_POLICY_TESTS)
 - (HaogeCallRecorderVoIPAction)haoge_callrecorder_observeCellularActive:(BOOL)cellularActive;
 - (HaogeCallRecorderVoIPAction)haoge_callrecorder_preferenceEnabled:(BOOL)enabled;
 #endif
 - (void)haoge_callrecorder_sessionStartedForUUID:(NSUUID *)uuid;
+- (void)haoge_callrecorder_markPendingAttempt;
 - (void)haoge_callrecorder_clearPendingSession;
 - (void)haoge_callrecorder_sessionStoppedForUUID:(NSUUID *)uuid;
 #if defined(HAOGE_CALLRECORDER_VOIP_POLICY_TESTS)
@@ -40,6 +42,7 @@ typedef NS_ENUM(NSInteger, HaogeCallRecorderVoIPAction) {
 
 @implementation HaogeCallRecorderVoIPPolicy {
     NSMutableDictionary<NSUUID *, NSDictionary *> *_haoge_callrecorder_calls;
+    NSMutableSet<NSUUID *> *_haoge_callrecorder_attemptedUUIDs;
     NSUUID *_haoge_callrecorder_ownerUUID;
     NSUUID *_haoge_callrecorder_pendingUUID;
     BOOL _haoge_callrecorder_sessionStarted;
@@ -49,7 +52,10 @@ typedef NS_ENUM(NSInteger, HaogeCallRecorderVoIPAction) {
 @synthesize haoge_callrecorder_sessionStarted = _haoge_callrecorder_sessionStarted;
 
 - (instancetype)init {
-    if ((self = [super init])) _haoge_callrecorder_calls = [NSMutableDictionary dictionary];
+    if ((self = [super init])) {
+        _haoge_callrecorder_calls = [NSMutableDictionary dictionary];
+        _haoge_callrecorder_attemptedUUIDs = [NSMutableSet set];
+    }
     return self;
 }
 
@@ -59,8 +65,11 @@ typedef NS_ENUM(NSInteger, HaogeCallRecorderVoIPAction) {
                                                      cellular:(BOOL)cellularActive
                                                       enabled:(BOOL)enabled {
     if (![uuid isKindOfClass:NSUUID.class]) return HaogeCallRecorderVoIPActionNone;
-    if (ended) [_haoge_callrecorder_calls removeObjectForKey:uuid];
-    else _haoge_callrecorder_calls[uuid] = @{ @"connected": @(connected) };
+    if (!enabled) [_haoge_callrecorder_attemptedUUIDs removeAllObjects];
+    if (ended) {
+        [_haoge_callrecorder_calls removeObjectForKey:uuid];
+        [_haoge_callrecorder_attemptedUUIDs removeObject:uuid];
+    } else _haoge_callrecorder_calls[uuid] = @{ @"connected": @(connected) };
     NSUInteger active = 0;
     for (NSDictionary *state in _haoge_callrecorder_calls.allValues)
         if ([state[@"connected"] boolValue]) active++;
@@ -71,9 +80,14 @@ typedef NS_ENUM(NSInteger, HaogeCallRecorderVoIPAction) {
         return HaogeCallRecorderVoIPActionKeep;
     }
     if (_haoge_callrecorder_pendingUUID) return HaogeCallRecorderVoIPActionNone;
-    if (!enabled || cellularActive || active != 1 || !connected || ended) return HaogeCallRecorderVoIPActionNone;
+    if (!enabled || cellularActive || active != 1 || !connected || ended ||
+        [_haoge_callrecorder_attemptedUUIDs containsObject:uuid]) return HaogeCallRecorderVoIPActionNone;
     _haoge_callrecorder_pendingUUID = [uuid copy];
     return HaogeCallRecorderVoIPActionStart;
+}
+
+- (void)haoge_callrecorder_resetAttempts {
+    [_haoge_callrecorder_attemptedUUIDs removeAllObjects];
 }
 
 - (void)haoge_callrecorder_updateConnectedUUIDs:(NSSet<NSUUID *> *)activeUUIDs {
@@ -82,6 +96,7 @@ typedef NS_ENUM(NSInteger, HaogeCallRecorderVoIPAction) {
         if ([uuid isKindOfClass:NSUUID.class]) snapshot[uuid]=@{@"connected":@YES};
     }
     _haoge_callrecorder_calls=snapshot;
+    [_haoge_callrecorder_attemptedUUIDs intersectSet:[NSSet setWithArray:snapshot.allKeys]];
 }
 
 #if defined(HAOGE_CALLRECORDER_VOIP_POLICY_TESTS)
@@ -99,9 +114,14 @@ typedef NS_ENUM(NSInteger, HaogeCallRecorderVoIPAction) {
 - (void)haoge_callrecorder_sessionStartedForUUID:(NSUUID *)uuid {
     if (!uuid) uuid = _haoge_callrecorder_pendingUUID;
     if (![uuid isKindOfClass:NSUUID.class] || _haoge_callrecorder_ownerUUID || !_haoge_callrecorder_pendingUUID || ![_haoge_callrecorder_pendingUUID isEqual:uuid] || ![_haoge_callrecorder_calls[uuid][@"connected"] boolValue]) return;
+    [_haoge_callrecorder_attemptedUUIDs addObject:uuid];
     _haoge_callrecorder_ownerUUID = [uuid copy];
     _haoge_callrecorder_pendingUUID = nil;
     _haoge_callrecorder_sessionStarted = YES;
+}
+- (void)haoge_callrecorder_markPendingAttempt {
+    if (_haoge_callrecorder_pendingUUID)
+        [_haoge_callrecorder_attemptedUUIDs addObject:_haoge_callrecorder_pendingUUID];
 }
 - (void)haoge_callrecorder_clearPendingSession {
     _haoge_callrecorder_pendingUUID = nil;
@@ -122,6 +142,7 @@ typedef NS_ENUM(NSInteger, HaogeCallRecorderVoIPAction) {
 - (HaogeCallRecorderVoIPAction)haoge_callrecorder_reconcileActiveUUIDs:(NSSet<NSUUID *> *)activeUUIDs
                                                              cellular:(BOOL)cellularActive
                                                               enabled:(BOOL)enabled {
+    if (!enabled) [_haoge_callrecorder_attemptedUUIDs removeAllObjects];
     if (_haoge_callrecorder_ownerUUID && _haoge_callrecorder_sessionStarted &&
         (!enabled || cellularActive || activeUUIDs.count != 1 || ![activeUUIDs containsObject:_haoge_callrecorder_ownerUUID]))
         return HaogeCallRecorderVoIPActionStop;
