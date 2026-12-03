@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
         'Mode': 'Any',
         'Bundles': ['com.apple.springboard', 'com.apple.mobilephone', 'com.apple.UIKit',
                     'com.apple.UserNotificationsUIServer', 'com.apple.springboard.SpringBoardOutofCallUI',
-                    'com.apple.Preferences', 'com.apple.purplebuddy'],
+                    'com.apple.Preferences', 'com.apple.purplebuddy', 'com.tencent.xin'],
         'Executables': ['druid', 'pasted', 'SpringBoard', 'backboardd', 'replayd'],
     }
 
