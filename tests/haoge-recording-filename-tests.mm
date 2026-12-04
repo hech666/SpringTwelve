@@ -43,6 +43,19 @@ int main(void) { @autoreleasepool {
         NSString *plain=HaogeCallRecorderPublishReadableRecording(plainSource,@"10086",nil);
         HaogeCallRecorderCheck([plain.lastPathComponent isEqualToString:i ? @"10086-1.mp3" : @"10086.mp3"]);
     }
+    for(unsigned i=0;i<3;++i) {
+        NSString *wechatSource=[directory stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+        NSData *bytes=[[NSString stringWithFormat:@"wechat-test-%u",i] dataUsingEncoding:NSUTF8StringEncoding];
+        HaogeCallRecorderCheck([bytes writeToFile:wechatSource atomically:NO]);
+        NSString *wechat=HaogeCallRecorderPublishWeChatRecording(wechatSource,@"测试好友");
+        NSString *expected=i ? [NSString stringWithFormat:@"微信-测试好友-%u.mp3",i] : @"微信-测试好友.mp3";
+        HaogeCallRecorderCheck([wechat.lastPathComponent isEqualToString:expected]);
+        HaogeCallRecorderCheck(HaogeCallRecorderReadableRecordingName(wechat.lastPathComponent));
+        HaogeCallRecorderCheck([[NSData dataWithContentsOfFile:wechat] isEqualToData:bytes]);
+    }
+    for(NSString *name in @[@"微信-.mp3", @"微信-../测试.mp3", @"微信-测试/好友.mp3", @"微信-测试\n好友.mp3", @"微信-测试好友.mp3.part"])
+        HaogeCallRecorderCheck(!HaogeCallRecorderReadableRecordingName(name));
+    HaogeCallRecorderCheck([HaogeCallRecorderPublishWeChatRecording(symlink,@"测试好友") isEqualToString:symlink]);
     for(NSString *dest in published) HaogeCallRecorderCheck([[NSData dataWithContentsOfFile:dest] length]>0);
     HaogeCallRecorderCheck([fm removeItemAtPath:directory error:NULL]);
     printf("PASS %u native filename normalization/Unicode/recognition/exclusive-rename checks\n",HaogeCallRecorderTestCount);

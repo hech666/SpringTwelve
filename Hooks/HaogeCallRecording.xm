@@ -20,6 +20,7 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 #import "HaogeCallRecorderNamingContext.h"
+#import "HaogeCallRecorderWeChatNamingContext.h"
 #pragma clang diagnostic pop
 #import "HaogeCallRecorderVoIPPolicy.h"
 
@@ -247,6 +248,7 @@ static BOOL HaogeCallRecorderVoIPEnabled(void) {
     HaogeCallRecorderRecordingIndicator *_haoge_callrecorder_indicator;
     CTCallCenter *_haoge_callrecorder_cellularCenter;
     HaogeCallRecorderNamingContext *_haoge_callrecorder_namingContext;
+    HaogeCallRecorderWeChatNamingContext *_haoge_callrecorder_wechatNamingContext;
     HaogeCallRecorderVoIPPolicy *_haoge_callrecorder_voipPolicy;
     CXCallObserver *_haoge_callrecorder_voipObserver;
     BOOL _haoge_callrecorder_voipRequested;
@@ -457,6 +459,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
 
 - (void)haoge_callrecorder_handleVoIPCall:(CXCall *)call {
     if (![call isKindOfClass:CXCall.class] || !call.UUID) return;
+    [_haoge_callrecorder_wechatNamingContext haoge_callrecorder_sampleCalls:_haoge_callrecorder_voipObserver.calls];
     BOOL connected=call.hasConnected, ended=call.hasEnded;
     NSMutableSet<NSUUID *> *active=[NSMutableSet set];
     for (CXCall *current in _haoge_callrecorder_voipObserver.calls) {
@@ -524,6 +527,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
 
 - (void)haoge_callrecorder_probeGeneration:(NSUInteger)generation {
     if (generation != _haoge_callrecorder_generation || !_haoge_callrecorder_active) return;
+    [_haoge_callrecorder_wechatNamingContext haoge_callrecorder_sampleCalls:_haoge_callrecorder_voipObserver.calls];
     [_haoge_callrecorder_namingContext haoge_callrecorder_sample:_haoge_callrecorder_cellularCenter];
     NSDictionary *attributes=[NSFileManager.defaultManager attributesOfItemAtPath:_haoge_callrecorder_statusPath error:NULL];
     NSString *value=[NSString stringWithContentsOfFile:_haoge_callrecorder_statusPath encoding:NSUTF8StringEncoding error:NULL];
@@ -578,6 +582,11 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     _haoge_callrecorder_startedAt=NSDate.date.timeIntervalSince1970;
     HaogeCallRecorderNamingContext *namingContext=[HaogeCallRecorderNamingContext new];
     _haoge_callrecorder_namingContext=namingContext;
+    HaogeCallRecorderWeChatNamingContext *wechatNamingContext = [[HaogeCallRecorderWeChatNamingContext alloc]
+        initWithCalls:_haoge_callrecorder_voipObserver.calls
+        owner:(_haoge_callrecorder_source == HaogeCallRecorderSessionSourceVoIP ?
+            _haoge_callrecorder_voipPolicy.haoge_callrecorder_ownerUUID : nil)];
+    _haoge_callrecorder_wechatNamingContext=wechatNamingContext;
     [namingContext haoge_callrecorder_sample:_haoge_callrecorder_cellularCenter];
     NSUInteger generation=++_haoge_callrecorder_generation;
     dispatch_async(dispatch_get_main_queue(), ^{ [self->_haoge_callrecorder_indicator haoge_callrecorder_showText:@"正在启动实时录音" color:[UIColor colorWithWhite:.12 alpha:.94] hideAfter:0.]; });
@@ -593,15 +602,20 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
             if(valid){AVAudioFile *audio=[[AVAudioFile alloc]initForReading:[NSURL fileURLWithPath:output] error:NULL];valid=audio&&audio.length>0;}
             HaogeCallRecorderRecordLog(@"realtime waited=%d exit=%d signal=%d valid=%d",waited,WIFEXITED(status)?WEXITSTATUS(status):-1,WIFSIGNALED(status)?WTERMSIG(status):0,valid);
             NSDictionary *naming=[namingContext haoge_callrecorder_finish];
+            NSDictionary *wechatNaming=[wechatNamingContext haoge_callrecorder_finish];
             if(valid) {
                 @try {
-                    HaogeCallRecorderPublishReadableRecording(output,naming[@"number"],naming[@"contact"]);
+                    if ([wechatNaming[@"wechat"] boolValue])
+                        HaogeCallRecorderPublishWeChatRecording(output,wechatNaming[@"displayName"]);
+                    else
+                        HaogeCallRecorderPublishReadableRecording(output,naming[@"number"],naming[@"contact"]);
                 } @catch (__unused NSException *namingException) {
                     // Name enrichment must never turn a valid recording into a failure.
                     HaogeCallRecorderRecordLog(@"readable naming unavailable; original recording retained");
                 }
             }
             self->_haoge_callrecorder_namingContext=nil;
+            self->_haoge_callrecorder_wechatNamingContext=nil;
             if (self->_haoge_callrecorder_source == HaogeCallRecorderSessionSourceVoIP)
                 [self->_haoge_callrecorder_voipPolicy haoge_callrecorder_sessionStoppedForUUID:self->_haoge_callrecorder_voipPolicy.haoge_callrecorder_ownerUUID];
             BOOL restartCellular=self->_haoge_callrecorder_cellularStartRequested;
@@ -624,6 +638,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     if (!_haoge_callrecorder_active) return;
     _haoge_callrecorder_active=NO;_haoge_callrecorder_finishing=YES;
     [_haoge_callrecorder_namingContext haoge_callrecorder_finish];
+    [_haoge_callrecorder_wechatNamingContext haoge_callrecorder_finish];
     [_haoge_callrecorder_worker haoge_callrecorder_requestStop];
     HaogeCallRecorderRecordLog(@"normal-stop control finalize requested %@",reason?:@"");
     dispatch_async(dispatch_get_main_queue(), ^{ [self->_haoge_callrecorder_indicator haoge_callrecorder_showText:@"正在完成MP3" color:[UIColor colorWithWhite:.12 alpha:.94] hideAfter:0.]; });

@@ -45,6 +45,19 @@ static inline BOOL HaogeCallRecorderReadableRecordingName(NSString *name) {
     if (![name isKindOfClass:NSString.class] || !name.length || [name hasPrefix:@"."] ||
         [name lengthOfBytesUsingEncoding:NSUTF8StringEncoding] > 220 ||
         ![name isEqualToString:name.lastPathComponent]) return NO;
+    if ([name hasPrefix:@"微信-"] && [name hasSuffix:@".mp3"]) {
+        NSString *component = [name substringWithRange:NSMakeRange(@"微信-".length, name.length - @"微信-".length - @".mp3".length)];
+        if (!component.length) return NO;
+        if ([component isEqualToString:HaogeCallRecorderSafeContactComponent(component)]) return YES;
+        // Generated collision suffix may add up to four bytes to an 80-byte name.
+        NSRange dash = [component rangeOfString:@"-" options:NSBackwardsSearch];
+        if (dash.location == NSNotFound || !dash.location) return NO;
+        NSString *suffix = [component substringFromIndex:dash.location + 1];
+        if (!suffix.length || suffix.length > 3 || [suffix hasPrefix:@"0"] ||
+            [suffix rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet.invertedSet].location != NSNotFound) return NO;
+        NSString *person = [component substringToIndex:dash.location];
+        return [person isEqualToString:HaogeCallRecorderSafeContactComponent(person)];
+    }
     static NSRegularExpression *pattern; static dispatch_once_t once;
     dispatch_once(&once, ^{
         pattern = [NSRegularExpression regularExpressionWithPattern:
@@ -54,11 +67,7 @@ static inline BOOL HaogeCallRecorderReadableRecordingName(NSString *name) {
     NSRange whole = NSMakeRange(0, name.length);
     return NSEqualRanges([pattern rangeOfFirstMatchInString:name options:0 range:whole], whole);
 }
-static inline NSString *HaogeCallRecorderPublishReadableRecording(NSString *path, NSString *number,
-                                                          NSString *contact) {
-    NSString *peer = HaogeCallRecorderNormalizedPeerNumber(number) ?: @"未知号码";
-    NSString *person = [peer isEqualToString:@"未知号码"] ? nil : HaogeCallRecorderSafeContactComponent(contact);
-    NSString *base = person.length ? [NSString stringWithFormat:@"%@_%@", person, peer] : peer;
+static inline NSString *HaogeCallRecorderPublishRecordingBase(NSString *path, NSString *base) {
     int directory = open(path.stringByDeletingLastPathComponent.fileSystemRepresentation,
                          O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (directory < 0) return path;
@@ -78,4 +87,19 @@ static inline NSString *HaogeCallRecorderPublishReadableRecording(NSString *path
     }
     close(directory);
     return result;
+}
+// Keep the existing telephone naming policy unchanged.
+static inline NSString *HaogeCallRecorderPublishReadableRecording(NSString *path, NSString *number,
+                                                                  NSString *contact) {
+    NSString *peer = HaogeCallRecorderNormalizedPeerNumber(number) ?: @"未知号码";
+    NSString *person = [peer isEqualToString:@"未知号码"] ? nil : HaogeCallRecorderSafeContactComponent(contact);
+    NSString *base = person.length ? [NSString stringWithFormat:@"%@_%@", person, peer] : peer;
+    return HaogeCallRecorderPublishRecordingBase(path, base);
+}
+// Call only after the metadata path has confirmed this session belongs to WeChat.
+// Missing names must not change capture, discard audio, or guess a contact.
+static inline NSString *HaogeCallRecorderPublishWeChatRecording(NSString *path, NSString *displayName) {
+    NSString *person = HaogeCallRecorderSafeContactComponent(displayName);
+    return HaogeCallRecorderPublishRecordingBase(path,
+        [@"微信-" stringByAppendingString:person ?: @"未知联系人"]);
 }
