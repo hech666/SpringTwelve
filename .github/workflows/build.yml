@@ -19,7 +19,14 @@ jobs:
         run: |
           xcode-select -p
           xcrun --find clang
-          brew install dpkg ldid lame
+          brew install dpkg ldid lame ripgrep
+      - name: Verify WeChat direct host protocol and source structure
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun clang -std=c11 -Wall -Wextra -Werror tests/haoge-wechat-direct-tests.c -o "$RUNNER_TEMP/haoge-wechat-direct-tests"
+          "$RUNNER_TEMP/haoge-wechat-direct-tests"
+          python3 scripts/verify-wechat-direct.py
       - name: Fetch Theos and iOS SDK
         shell: bash
         run: |

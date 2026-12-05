@@ -140,7 +140,7 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>label</key>
-			<string>微信CallKit 通话自动录音</string>
+			<string>微信通话自动录音</string>
 			<key>key</key>
 			<string>haoge_springtwelve_voipRecordingEnabled</string>
 			<key>defaults</key>
@@ -148,7 +148,7 @@
 			<key>default</key>
 			<false/>
 			<key>footerText</key>
-			<string>仅尝试识别通过 CallKit 上报并已接通的通话；不保证所有 App、音频路由及双方声音均可采集。请先取得参与者同意；通话结束后保存为 MP3。</string>
+			<string>保留 CallKit 接通录音，并尝试识别微信内语音/视频通话的双向音频会话。可能包含接通前的拨号阶段；不同微信版本和听筒、扬声器、蓝牙路由需实测。请先取得参与者同意；通话结束后校验保存为 MP3。安装后完全结束并重新打开微信。</string>
 		</dict>
 	</array>
 </dict>

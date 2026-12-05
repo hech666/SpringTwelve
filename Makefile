@@ -5,7 +5,7 @@ INSTALL_TARGET_PROCESSES = SpringBoard MobilePhone
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = HaogeSpringTwelve
-# One injection dylib; each module initializes hooks only in its intended host process.
+# Main injection remains unchanged; the WeChat-only probe is an isolated subproject.
 HaogeSpringTwelve_FILES = $(wildcard Hooks/*.xm Sources/*.m Sources/*.mm)
 HaogeSpringTwelve_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR)/Sources -g0 -flto
 HaogeSpringTwelve_LDFLAGS = -flto -Wl,-dead_strip
@@ -13,6 +13,7 @@ HaogeSpringTwelve_LDFLAGS = -flto -Wl,-dead_strip
 Hooks/HaogeCallRecording.xm_CFLAGS += -Wall -Wextra -Wno-error=deprecated-declarations -Wno-error=unused-parameter
 Hooks/HaogeRecordings.xm_CFLAGS += -Wall -Wextra -Wno-error=deprecated-declarations -Wno-error=unused-parameter
 Sources/HaogeCallRecorderRecordingAccess.mm_CFLAGS += -Wall -Wextra -Wno-error=deprecated-declarations -Wno-error=unused-parameter
+Sources/HaogeCallRecorderWeChatBridge.mm_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra -Werror
 HaogeSpringTwelve_CCFLAGS = -std=gnu++17
 # Imported modules keep their own ownership/exception semantics; recorder flags are unchanged.
 Sources/HaogeSpringTwelveMotionX.mm_CFLAGS += -fno-objc-arc -fobjc-exceptions -fcxx-exceptions -fexceptions -fblocks -Wno-unused-parameter
@@ -35,5 +36,5 @@ endif
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
-SUBPROJECTS += HaogeSpringTwelvePrefs PowerHelper HaogeRealtimeHelper
+SUBPROJECTS += HaogeSpringTwelvePrefs PowerHelper HaogeRealtimeHelper HaogeWeChatDirect
 include $(THEOS_MAKE_PATH)/aggregate.mk

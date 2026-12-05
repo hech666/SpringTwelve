@@ -27,8 +27,20 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     verify_macho(prefs)
 
     dylibs = list(root.rglob('*.dylib'))
-    assert len(dylibs) == 1 and dylibs[0].name == 'HaogeSpringTwelve.dylib'
-    binary = dylibs[0].read_bytes()
+    assert len(dylibs) == 2 and {p.name for p in dylibs} == {'HaogeSpringTwelve.dylib','HaogeWeChatDirect.dylib'}
+    main_dylib = next(p for p in dylibs if p.name == 'HaogeSpringTwelve.dylib')
+    probe_dylib = next(p for p in dylibs if p.name == 'HaogeWeChatDirect.dylib')
+    verify_macho(probe_dylib)
+    probe_filters = list(root.rglob('HaogeWeChatDirect.plist'))
+    assert len(probe_filters) == 1
+    assert plistlib.loads(probe_filters[0].read_bytes()) == {'Filter':{'Bundles':['com.tencent.xin']}}
+    probe_bytes = probe_dylib.read_bytes()
+    for marker in (b'HaogeWeChatDirect',b'AVAudioSession',b'setActive:withOptions:error:',b'com.haoge.springtwelve.wechat-direct.event'):
+        assert marker in probe_bytes, ('WeChat-only observer missing',marker)
+    for forbidden in (b'ATAudioTap',b'AudioQueueNewInput',b'RainCall',b'com.rain.raincall',b'kTCCServiceMicrophone'):
+        assert forbidden not in probe_bytes, ('Unexpected capture or third-party code in observer',forbidden)
+    binary = main_dylib.read_bytes()
+    assert b'HaogeCallRecorderWeChatBridge' in binary and b'proc_pidpath' in binary
     for marker in (b'HaogeCallRecorderCallRecorder', b'HaogeCallRecorderRecordingListViewController',
                    b'callRecordingEnabled', b'callRecordingListEnabled', b'captureReplaceFavoritesTab',
                    b'haoge_springtwelve_voipRecordingEnabled', b'HaogeCallRecorderVoIPPolicy',

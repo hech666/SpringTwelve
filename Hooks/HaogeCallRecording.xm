@@ -23,6 +23,42 @@
 #import "HaogeCallRecorderWeChatNamingContext.h"
 #pragma clang diagnostic pop
 #import "HaogeCallRecorderVoIPPolicy.h"
+#import "HaogeCallRecorderWeChatBridge.h"
+
+// The system call metadata is a collision guard, not a contact-name fallback.
+// Read on the main queue and never identify a person or inspect WeChat storage.
+typedef NS_ENUM(NSUInteger, HaogeCallRecorderSystemAudioOwner) {
+    HaogeCallRecorderSystemAudioOwnerNone,
+    HaogeCallRecorderSystemAudioOwnerWeChat,
+    HaogeCallRecorderSystemAudioOwnerNative,
+    HaogeCallRecorderSystemAudioOwnerUnknown
+};
+static HaogeCallRecorderSystemAudioOwner HaogeCallRecorderReadSystemAudioOwner(void) {
+    @try {
+        static void *framework; static dispatch_once_t once;
+        dispatch_once(&once, ^{ framework = dlopen("/System/Library/PrivateFrameworks/TelephonyUtilities.framework/TelephonyUtilities", RTLD_LAZY | RTLD_LOCAL); });
+        if (!framework) return HaogeCallRecorderSystemAudioOwnerUnknown;
+        id center=HaogeCallRecorderNamingObject(NSClassFromString(@"TUCallCenter"), @"sharedInstance");
+        id calls=HaogeCallRecorderNamingObject(center, @"currentCalls");
+        if (![calls isKindOfClass:NSArray.class]) return HaogeCallRecorderSystemAudioOwnerUnknown;
+        if (![calls count]) return HaogeCallRecorderSystemAudioOwnerNone;
+        BOOL verifiedWeChat=[calls count]==1;
+        for (id call in calls) {
+            if (![call isKindOfClass:NSClassFromString(@"TUCall")]) return HaogeCallRecorderSystemAudioOwnerUnknown;
+            id provider=HaogeCallRecorderNamingObject(call,@"provider"); BOOL native=YES;
+            if (![provider isKindOfClass:NSClassFromString(@"TUCallProvider")] ||
+                !HaogeCallRecorderNamingBool(provider,@"isTelephonyProvider",&native)) return HaogeCallRecorderSystemAudioOwnerUnknown;
+            if (native) return HaogeCallRecorderSystemAudioOwnerNative;
+            BOOL connected=NO, conference=YES;
+            id bundle=HaogeCallRecorderNamingObject(provider,@"bundleIdentifier");
+            verifiedWeChat=verifiedWeChat && [bundle isKindOfClass:NSString.class] && [bundle isEqualToString:@"com.tencent.xin"] &&
+                HaogeCallRecorderNamingBool(call,@"isConnected",&connected) && connected &&
+                HaogeCallRecorderNamingBool(call,@"isConferenced",&conference) && !conference;
+        }
+        return verifiedWeChat ? HaogeCallRecorderSystemAudioOwnerWeChat : HaogeCallRecorderSystemAudioOwnerUnknown;
+    } @catch (__unused NSException *exception) { return HaogeCallRecorderSystemAudioOwnerUnknown; }
+}
+
 
 static int HaogeCallRecorderWriteControl(NSString *readyPath, BOOL aborting) {
     NSString *path = [readyPath.stringByDeletingPathExtension stringByAppendingPathExtension:@"control"];
@@ -81,6 +117,7 @@ typedef NS_ENUM(NSUInteger, HaogeCallRecorderSessionSource) {
     HaogeCallRecorderSessionSourceNone = 0,
     HaogeCallRecorderSessionSourceCellular = 1,
     HaogeCallRecorderSessionSourceVoIP = 2,
+    HaogeCallRecorderSessionSourceWeChatDirect = 3,
 };
 
 static BOOL HaogeCallRecorderHasActiveCellular(CTCallCenter *center) {
@@ -257,6 +294,9 @@ static BOOL HaogeCallRecorderVoIPEnabled(void) {
     NSString *_haoge_callrecorder_snapshotSignature;
     NSTimeInterval _haoge_callrecorder_snapshotLogTime;
     HaogeCallRecorderSessionSource _haoge_callrecorder_source;
+    HaogeCallRecorderWeChatBridge *_haoge_callrecorder_wechatBridge;
+    uint64_t _haoge_callrecorder_directCandidate, _haoge_callrecorder_directOwner;
+    BOOL _haoge_callrecorder_directRequested;
 }
 + (instancetype)haoge_callrecorder_shared;
 - (void)haoge_callrecorder_installTelephonyObserver;
@@ -267,6 +307,8 @@ static BOOL HaogeCallRecorderVoIPEnabled(void) {
 - (void)haoge_callrecorder_updateSnapshotTimerLocked;
 - (void)haoge_callrecorder_reconcileSnapshotLocked:(NSString *)reason;
 - (void)haoge_callrecorder_stopLockedWithReason:(NSString *)reason;
+- (void)haoge_callrecorder_directSession:(uint64_t)session active:(BOOL)active;
+- (void)haoge_callrecorder_nativeConflictDuringDirect;
 @end
 
 static void HaogeCallRecorderCallNotification(CFNotificationCenterRef center, void *observer,
@@ -331,10 +373,11 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
         if (!HaogeSpringTwelveOn(@"callRecordingEnabled") && self->_haoge_callrecorder_active &&
             self->_haoge_callrecorder_source == HaogeCallRecorderSessionSourceCellular)
             [self haoge_callrecorder_stopLockedWithReason:@"设置已关闭"];
+        [self->_haoge_callrecorder_wechatBridge setEnabled:HaogeCallRecorderVoIPEnabled()];
         if (!HaogeCallRecorderVoIPEnabled()) {
             [self->_haoge_callrecorder_voipPolicy haoge_callrecorder_resetAttempts];
-            if (self->_haoge_callrecorder_active && self->_haoge_callrecorder_source == HaogeCallRecorderSessionSourceVoIP)
-                [self haoge_callrecorder_stopLockedWithReason:@"其他应用通话录音已关闭"];
+            if (self->_haoge_callrecorder_active && (self->_haoge_callrecorder_source == HaogeCallRecorderSessionSourceVoIP || self->_haoge_callrecorder_source == HaogeCallRecorderSessionSourceWeChatDirect))
+                [self haoge_callrecorder_stopLockedWithReason:@"微信通话录音已关闭"];
         }
         [self haoge_callrecorder_updateSnapshotTimerLocked];
         if (HaogeCallRecorderVoIPEnabled()) [self haoge_callrecorder_reconcileSnapshotLocked:@"preference-enabled"];
@@ -381,6 +424,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
         HaogeCallRecorderRecordLog(@"CallKit snapshot reason=%@ calls=%lu connected=%lu changed=%d",reason,(unsigned long)calls.count,(unsigned long)active.count,changed);
         _haoge_callrecorder_snapshotLogTime=NSDate.date.timeIntervalSince1970;
     }
+    if (_haoge_callrecorder_source==HaogeCallRecorderSessionSourceWeChatDirect) return; // Its own live session lease owns stop.
     if (!calls.count) return; // An empty CallKit snapshot is not proof that no call is active.
     if (active.count) [self haoge_callrecorder_updateSnapshotTimerLocked];
     [_haoge_callrecorder_voipPolicy haoge_callrecorder_updateConnectedUUIDs:active];
@@ -401,6 +445,14 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
 - (void)haoge_callrecorder_installTelephonyObserver {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
+        dispatch_async(_haoge_callrecorder_queue, ^{
+            __weak typeof(self) weakBridgeSelf=self;
+            self->_haoge_callrecorder_wechatBridge=[[HaogeCallRecorderWeChatBridge alloc]
+                initWithQueue:self->_haoge_callrecorder_queue handler:^(BOOL active,uint64_t session) {
+                    [weakBridgeSelf haoge_callrecorder_directSession:session active:active];
+                } log:^(NSString *message) { HaogeCallRecorderRecordLog(@"WeChat bridge %@",message); }];
+            [self->_haoge_callrecorder_wechatBridge setEnabled:HaogeCallRecorderVoIPEnabled()];
+        });
         _haoge_callrecorder_cellularCenter = [CTCallCenter new];
         __weak typeof(self) weakSelf = self;
         _haoge_callrecorder_cellularCenter.callEventHandler = ^(CTCall *call) {
@@ -460,6 +512,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
 - (void)haoge_callrecorder_handleVoIPCall:(CXCall *)call {
     if (![call isKindOfClass:CXCall.class] || !call.UUID) return;
     [_haoge_callrecorder_wechatNamingContext haoge_callrecorder_sampleCalls:_haoge_callrecorder_voipObserver.calls];
+    if (_haoge_callrecorder_source==HaogeCallRecorderSessionSourceWeChatDirect) return;
     BOOL connected=call.hasConnected, ended=call.hasEnded;
     NSMutableSet<NSUUID *> *active=[NSMutableSet set];
     for (CXCall *current in _haoge_callrecorder_voipObserver.calls) {
@@ -494,6 +547,58 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
         [_haoge_callrecorder_voipPolicy haoge_callrecorder_clearPendingSession];
 }
 
+- (void)haoge_callrecorder_directSession:(uint64_t)session active:(BOOL)active {
+    if (!active) {
+        if (_haoge_callrecorder_directCandidate==session) _haoge_callrecorder_directCandidate=0;
+        if (_haoge_callrecorder_source==HaogeCallRecorderSessionSourceWeChatDirect && _haoge_callrecorder_directOwner==session)
+            [self haoge_callrecorder_stopLockedWithReason:@"微信音频会话结束或心跳超时"];
+        return;
+    }
+    _haoge_callrecorder_directCandidate=session;
+    if (!HaogeCallRecorderVoIPEnabled()) return;
+    if (_haoge_callrecorder_active || _haoge_callrecorder_finishing) {
+        // One helper only. A second trigger must not restart a recording or own its stop.
+        HaogeCallRecorderRecordLog(@"WeChat direct trigger covered by existing worker source=%ld finishing=%d",(long)_haoge_callrecorder_source,_haoge_callrecorder_finishing);
+        return;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        HaogeCallRecorderSystemAudioOwner systemOwner=HaogeCallRecorderReadSystemAudioOwner();
+        dispatch_async(self->_haoge_callrecorder_queue, ^{
+            if (self->_haoge_callrecorder_directCandidate!=session || !HaogeCallRecorderVoIPEnabled() ||
+                self->_haoge_callrecorder_active || self->_haoge_callrecorder_finishing) return;
+            BOOL cellular=HaogeCallRecorderHasActiveCellular(self->_haoge_callrecorder_cellularCenter);
+            // CT also reports some WeChat CallKit calls. Only a verified non-telephony
+            // WeChat provider may disambiguate that; absent/unknown metadata never does.
+            if (systemOwner==HaogeCallRecorderSystemAudioOwnerNative || systemOwner==HaogeCallRecorderSystemAudioOwnerUnknown ||
+                (cellular && systemOwner!=HaogeCallRecorderSystemAudioOwnerWeChat)) {
+                HaogeCallRecorderRecordLog(@"WeChat direct rejected: native/unknown owner=%lu ctActive=%d",(unsigned long)systemOwner,cellular);
+                return;
+            }
+            self->_haoge_callrecorder_directOwner=session;
+            self->_haoge_callrecorder_directRequested=YES;
+            [self haoge_callrecorder_startLocked];
+            self->_haoge_callrecorder_directRequested=NO;
+        });
+    });
+}
+
+- (void)haoge_callrecorder_nativeConflictDuringDirect {
+    NSUInteger generation=_haoge_callrecorder_generation;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        HaogeCallRecorderSystemAudioOwner owner=HaogeCallRecorderReadSystemAudioOwner();
+        dispatch_async(self->_haoge_callrecorder_queue, ^{
+            if (generation!=self->_haoge_callrecorder_generation || !self->_haoge_callrecorder_active ||
+                self->_haoge_callrecorder_source!=HaogeCallRecorderSessionSourceWeChatDirect) return;
+            if (owner==HaogeCallRecorderSystemAudioOwnerWeChat) {
+                HaogeCallRecorderRecordLog(@"WeChat direct retained: CT duplicate of verified WeChat provider");
+                return;
+            }
+            self->_haoge_callrecorder_cellularStartRequested=HaogeSpringTwelveOn(@"callRecordingEnabled");
+            [self haoge_callrecorder_stopLockedWithReason:@"原生通话或无法确认的音源冲突"];
+        });
+    });
+}
+
 - (void)haoge_callrecorder_handleCallStatus:(int)status {
     dispatch_async(_haoge_callrecorder_queue, ^{
         NSSet<CTCall *> *ctSnapshot=self->_haoge_callrecorder_cellularCenter.currentCalls;
@@ -502,6 +607,10 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
         for (CXCall *cx in self->_haoge_callrecorder_voipObserver.calls)
             if (cx.hasConnected && !cx.hasEnded) ++cxActive;
         HaogeCallRecorderRecordLog(@"telephony status=%d phoneEnabled=%d voipEnabled=%d ctCalls=%ld cxActive=%lu source=%ld",status,HaogeSpringTwelveOn(@"callRecordingEnabled"),HaogeCallRecorderVoIPEnabled(),(long)ctCount,(unsigned long)cxActive,(long)self->_haoge_callrecorder_source);
+        if (self->_haoge_callrecorder_source==HaogeCallRecorderSessionSourceWeChatDirect) {
+            if (status==1) [self haoge_callrecorder_nativeConflictDuringDirect];
+            return; // Neither CT disconnect nor a duplicate CX event owns this session.
+        }
         if (status == 1) {
             if (self->_haoge_callrecorder_source==HaogeCallRecorderSessionSourceVoIP && self->_haoge_callrecorder_active) {
                 self->_haoge_callrecorder_cellularStartRequested=YES;
@@ -547,7 +656,8 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
 }
 - (void)haoge_callrecorder_startLocked {
     BOOL voipRequest=_haoge_callrecorder_voipRequested;
-    BOOL preferenceEnabled=voipRequest ? HaogeCallRecorderVoIPEnabled() : HaogeSpringTwelveOn(@"callRecordingEnabled");
+    BOOL directRequest=_haoge_callrecorder_directRequested;
+    BOOL preferenceEnabled=(voipRequest || directRequest) ? HaogeCallRecorderVoIPEnabled() : HaogeSpringTwelveOn(@"callRecordingEnabled");
     if (_haoge_callrecorder_active || _haoge_callrecorder_finishing || !preferenceEnabled) {
         if (voipRequest) HaogeCallRecorderRecordLog(@"VoIP helper start rejected active=%d finishing=%d enabled=%d",_haoge_callrecorder_active,_haoge_callrecorder_finishing,preferenceEnabled);
         return;
@@ -570,7 +680,8 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     HaogeCallRecorderRecordingWorker *worker=[HaogeCallRecorderRecordingWorker new];worker.haoge_callrecorder_pid=pid;
     worker.haoge_callrecorder_readyPath=[[directory stringByAppendingPathComponent:@"Diagnostics"] stringByAppendingPathComponent:[name stringByAppendingString:@".ready"]];
     _haoge_callrecorder_worker=worker;_haoge_callrecorder_active=YES;_haoge_callrecorder_failed=NO;
-    _haoge_callrecorder_source = _haoge_callrecorder_voipRequested ? HaogeCallRecorderSessionSourceVoIP : HaogeCallRecorderSessionSourceCellular;
+    _haoge_callrecorder_source = directRequest ? HaogeCallRecorderSessionSourceWeChatDirect : (_haoge_callrecorder_voipRequested ? HaogeCallRecorderSessionSourceVoIP : HaogeCallRecorderSessionSourceCellular);
+    BOOL directWeChatSession=directRequest;
     if (_haoge_callrecorder_source==HaogeCallRecorderSessionSourceVoIP) {
         [_haoge_callrecorder_voipPolicy haoge_callrecorder_sessionStartedForUUID:_haoge_callrecorder_voipPolicy.haoge_callrecorder_pendingUUID];
         if (!_haoge_callrecorder_voipPolicy.haoge_callrecorder_sessionStarted) {
@@ -605,7 +716,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
             NSDictionary *wechatNaming=[wechatNamingContext haoge_callrecorder_finish];
             if(valid) {
                 @try {
-                    if ([wechatNaming[@"wechat"] boolValue])
+                    if (directWeChatSession || [wechatNaming[@"wechat"] boolValue])
                         HaogeCallRecorderPublishWeChatRecording(output,wechatNaming[@"displayName"]);
                     else
                         HaogeCallRecorderPublishReadableRecording(output,naming[@"number"],naming[@"contact"]);
@@ -623,6 +734,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
             BOOL cellularConnected=NO;
             for (CTCall *current in self->_haoge_callrecorder_cellularCenter.currentCalls)
                 if ([current.callState isEqualToString:CTCallStateConnected]) { cellularConnected=YES; break; }
+            self->_haoge_callrecorder_directOwner=0;
             self->_haoge_callrecorder_source=HaogeCallRecorderSessionSourceNone;
             self->_haoge_callrecorder_worker=nil;self->_haoge_callrecorder_active=NO;self->_haoge_callrecorder_finishing=NO;
             if (restartCellular && cellularConnected && HaogeSpringTwelveOn(@"callRecordingEnabled"))

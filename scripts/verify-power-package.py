@@ -70,8 +70,8 @@ def verify_power_frameworks(data):
 
 def verify_power_package(package, root):
     dylibs=list(root.rglob('*.dylib'))
-    assert len(dylibs)==1 and dylibs[0].name=='HaogeSpringTwelve.dylib'
-    verify_macho(dylibs[0])
+    assert len(dylibs)==2 and {p.name for p in dylibs}=={'HaogeSpringTwelve.dylib','HaogeWeChatDirect.dylib'}
+    for dylib in dylibs: verify_macho(dylib)
     helpers=list(root.rglob('HaogeSpringTwelvePowerHelper')); assert len(helpers)==1
     helper=helpers[0]
     verify_macho(helper)
