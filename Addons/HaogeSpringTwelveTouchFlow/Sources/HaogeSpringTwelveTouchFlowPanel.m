@@ -68,6 +68,7 @@ static UIWindowScene *haoge_springtwelve_touchflow_applicationScene(UIWindowScen
 // at runtime because the private class is not available to link.
 static BOOL haoge_springtwelve_touchflow_panelWindowCanKey(id self, SEL _cmd) { (void)self;(void)_cmd;return YES; }
 static UIView *haoge_springtwelve_touchflow_panelWindowHitTest(id self, SEL _cmd, CGPoint point, UIEvent *event) {
+    (void)_cmd;
     UIWindow *window=(UIWindow *)self;
     if (window.hidden || window.alpha<=0.01 || !window.userInteractionEnabled) return nil;
     UIView *rootView=window.rootViewController.view;
