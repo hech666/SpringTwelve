@@ -131,88 +131,6 @@ static BOOL HaogeCallRecorderVoIPEnabled(void) {
     return HaogeSpringTwelveOn(HaogeCallRecorderVoIPRecordingEnabledKey);
 }
 
-@interface HaogeCallRecorderRecordingIndicator : NSObject
-@property(nonatomic, strong) UIWindow *haoge_callrecorder_window;
-@property(nonatomic, strong) UILabel *haoge_callrecorder_label;
-@property(nonatomic, strong) NSTimer *haoge_callrecorder_hideTimer;
-@property(nonatomic) NSUInteger haoge_callrecorder_textVersion;
-- (void)haoge_callrecorder_showRecording;
-- (void)haoge_callrecorder_showSaved;
-- (void)haoge_callrecorder_showFailure:(NSString *)reason;
-@end
-
-@implementation HaogeCallRecorderRecordingIndicator
-
-- (void)haoge_callrecorder_ensureWindow {
-    if (self.haoge_callrecorder_window) return;
-    CGRect screen = UIScreen.mainScreen.bounds;
-    CGFloat width = MIN(142.0, MAX(116.0, screen.size.width - 24.0));
-    CGRect frame = CGRectMake(screen.size.width - width - 8.0, 5.0, width, 30.0);
-    UIWindowScene *targetScene = nil;
-    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-        if ([scene isKindOfClass:UIWindowScene.class] && scene.activationState == UISceneActivationStateForegroundActive) {
-            targetScene = (UIWindowScene *)scene;
-            break;
-        }
-    }
-    UIWindow *window = targetScene ? [[UIWindow alloc] initWithWindowScene:targetScene] : [[UIWindow alloc] initWithFrame:frame];
-    window.frame = frame;
-    window.windowLevel = UIWindowLevelStatusBar + 2.0;
-    window.backgroundColor = [UIColor clearColor];
-    window.userInteractionEnabled = NO;
-    UIViewController *controller = [UIViewController new];
-    controller.view.backgroundColor = [UIColor clearColor];
-    window.rootViewController = controller;
-    UILabel *label = [[UILabel alloc] initWithFrame:window.bounds];
-    label.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    label.textAlignment = NSTextAlignmentCenter;
-    label.font = [UIFont boldSystemFontOfSize:12.0];
-    label.textColor = UIColor.whiteColor;
-    label.layer.cornerRadius = 9.0;
-    label.layer.masksToBounds = YES;
-    [controller.view addSubview:label];
-    self.haoge_callrecorder_window = window;
-    self.haoge_callrecorder_label = label;
-}
-
-- (void)haoge_callrecorder_showText:(NSString *)text color:(UIColor *)color hideAfter:(NSTimeInterval)delay {
-    if (![NSThread isMainThread]) {
-        __weak typeof(self) weakSelf = self;
-        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf haoge_callrecorder_showText:text color:color hideAfter:delay]; });
-        return;
-    }
-    [self.haoge_callrecorder_hideTimer invalidate];
-    [self haoge_callrecorder_ensureWindow];
-    NSUInteger textVersion = ++self.haoge_callrecorder_textVersion;
-    [self.haoge_callrecorder_window.layer removeAllAnimations];
-    self.haoge_callrecorder_label.text = text;
-    self.haoge_callrecorder_label.backgroundColor = color;
-    self.haoge_callrecorder_window.hidden = NO;
-    self.haoge_callrecorder_window.alpha = 1.0;
-    if (delay > 0.0) {
-        __weak typeof(self) weakSelf = self;
-        self.haoge_callrecorder_hideTimer = [NSTimer scheduledTimerWithTimeInterval:delay repeats:NO block:^(__unused NSTimer *timer) {
-            if (weakSelf.haoge_callrecorder_textVersion != textVersion) return;
-            [UIView animateWithDuration:0.25 animations:^{ weakSelf.haoge_callrecorder_window.alpha = 0.0; }
-                             completion:^(__unused BOOL finished) {
-                if (weakSelf.haoge_callrecorder_textVersion == textVersion) weakSelf.haoge_callrecorder_window.hidden = YES;
-            }];
-        }];
-    }
-}
-
-- (void)haoge_callrecorder_showRecording {
-    [self haoge_callrecorder_showText:@"● 录音中" color:[UIColor colorWithRed:0.78 green:0.08 blue:0.08 alpha:0.94] hideAfter:0.0];
-}
-- (void)haoge_callrecorder_showSaved {
-    [self haoge_callrecorder_showText:@"录音已保存" color:[UIColor colorWithRed:0.10 green:0.48 blue:0.20 alpha:0.94] hideAfter:2.5];
-}
-- (void)haoge_callrecorder_showFailure:(NSString *)reason {
-    NSString *text = reason.length ? [NSString stringWithFormat:@"录音失败：%@", reason] : @"录音失败";
-    [self haoge_callrecorder_showText:text color:[UIColor colorWithRed:0.72 green:0.30 blue:0.04 alpha:0.94] hideAfter:3.0];
-}
-@end
-
 // Signal and waitpid share one lock, so a reaped PID can never be signalled
 // after the kernel has recycled it. Escalation runs even after UI state clears.
 @interface HaogeCallRecorderRecordingWorker : NSObject
@@ -282,7 +200,6 @@ static BOOL HaogeCallRecorderVoIPEnabled(void) {
     NSUInteger _haoge_callrecorder_generation;
     BOOL _haoge_callrecorder_active, _haoge_callrecorder_finishing, _haoge_callrecorder_failed;
     NSTimeInterval _haoge_callrecorder_startedAt;
-    HaogeCallRecorderRecordingIndicator *_haoge_callrecorder_indicator;
     CTCallCenter *_haoge_callrecorder_cellularCenter;
     HaogeCallRecorderNamingContext *_haoge_callrecorder_namingContext;
     HaogeCallRecorderWeChatNamingContext *_haoge_callrecorder_wechatNamingContext;
@@ -359,7 +276,6 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     self = [super init];
     if (self) {
         _haoge_callrecorder_queue = dispatch_queue_create("com.haoge.springtwelve.recording.call-recording", DISPATCH_QUEUE_SERIAL);
-        _haoge_callrecorder_indicator = [HaogeCallRecorderRecordingIndicator new];
         _haoge_callrecorder_voipPolicy = [HaogeCallRecorderVoIPPolicy new];
         [[NSNotificationCenter defaultCenter] addObserver:self
             selector:@selector(haoge_callrecorder_preferencesChanged:)
@@ -644,7 +560,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     NSTimeInterval now=NSDate.date.timeIntervalSince1970;
     NSDate *date=attributes[NSFileModificationDate];
     if (progress && date && now-date.timeIntervalSince1970<5.) {
-        dispatch_async(dispatch_get_main_queue(), ^{ [self->_haoge_callrecorder_indicator haoge_callrecorder_showRecording]; });
+        // Healthy paired PCM; keep supervising without an on-screen indicator.
     } else if (now-_haoge_callrecorder_startedAt>6.) {
         _haoge_callrecorder_failed=YES;
         HaogeCallRecorderRecordLog(@"realtime helper has no recent paired PCM progress; aborting");
@@ -667,7 +583,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     NSString *directory=haoge_callrecorder_recordingDirectory();
     if (!helper || ![NSFileManager.defaultManager createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:NULL]) {
         HaogeCallRecorderRecordLog(@"realtime helper unavailable or data directory unwritable");
-        dispatch_async(dispatch_get_main_queue(), ^{ [self->_haoge_callrecorder_indicator haoge_callrecorder_showFailure:@"组件或目录不可用"]; });return;
+        return;
     }
     NSString *name=[NSString stringWithFormat:@"HaogeSpringTwelve-%@.mp3",NSUUID.UUID.UUIDString];
     NSString *output=[directory stringByAppendingPathComponent:name];
@@ -675,7 +591,7 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     pid_t pid=0;int error=HaogeCallRecorderSpawn(helper,@[output],&pid);
     if (error) {
         HaogeCallRecorderRecordLog(@"realtime spawn failed errno=%d",error);
-        dispatch_async(dispatch_get_main_queue(), ^{ [self->_haoge_callrecorder_indicator haoge_callrecorder_showFailure:@"无法启动采集"]; });return;
+        return;
     }
     HaogeCallRecorderRecordingWorker *worker=[HaogeCallRecorderRecordingWorker new];worker.haoge_callrecorder_pid=pid;
     worker.haoge_callrecorder_readyPath=[[directory stringByAppendingPathComponent:@"Diagnostics"] stringByAppendingPathComponent:[name stringByAppendingString:@".ready"]];
@@ -700,7 +616,6 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     _haoge_callrecorder_wechatNamingContext=wechatNamingContext;
     [namingContext haoge_callrecorder_sample:_haoge_callrecorder_cellularCenter];
     NSUInteger generation=++_haoge_callrecorder_generation;
-    dispatch_async(dispatch_get_main_queue(), ^{ [self->_haoge_callrecorder_indicator haoge_callrecorder_showText:@"正在启动实时录音" color:[UIColor colorWithWhite:.12 alpha:.94] hideAfter:0.]; });
     [self haoge_callrecorder_probeGeneration:generation];
     HaogeCallRecorderRecordLog(@"one realtime helper spawned pid=%d source=%ld voipEnabled=%d phoneEnabled=%d",pid,(long)_haoge_callrecorder_source,HaogeCallRecorderVoIPEnabled(),HaogeSpringTwelveOn(@"callRecordingEnabled"));
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0), ^{
@@ -739,10 +654,6 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
             self->_haoge_callrecorder_worker=nil;self->_haoge_callrecorder_active=NO;self->_haoge_callrecorder_finishing=NO;
             if (restartCellular && cellularConnected && HaogeSpringTwelveOn(@"callRecordingEnabled"))
                 [self haoge_callrecorder_startLocked];
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if(valid)[self->_haoge_callrecorder_indicator haoge_callrecorder_showSaved];
-                else [self->_haoge_callrecorder_indicator haoge_callrecorder_showFailure:@"实时采集未完成，请查诊断"];
-            });
         });
     });
 }
@@ -753,7 +664,6 @@ static int HaogeCallRecorderSpawn(NSString *path, NSArray<NSString *> *arguments
     [_haoge_callrecorder_wechatNamingContext haoge_callrecorder_finish];
     [_haoge_callrecorder_worker haoge_callrecorder_requestStop];
     HaogeCallRecorderRecordLog(@"normal-stop control finalize requested %@",reason?:@"");
-    dispatch_async(dispatch_get_main_queue(), ^{ [self->_haoge_callrecorder_indicator haoge_callrecorder_showText:@"正在完成MP3" color:[UIColor colorWithWhite:.12 alpha:.94] hideAfter:0.]; });
 }
 
 @end
