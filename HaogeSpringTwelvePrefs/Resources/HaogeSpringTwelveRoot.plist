@@ -38,6 +38,14 @@
 			<key>detail</key>
 			<string>HaogeSpringTwelveMiscListController</string>
 		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>label</key>
+			<string>右侧上滑手势</string>
+			<key>detail</key>
+			<string>HaogeSpringTwelveTouchFlowRootListController</string>
+		</dict>
 	</array>
 </dict>
 </plist>
