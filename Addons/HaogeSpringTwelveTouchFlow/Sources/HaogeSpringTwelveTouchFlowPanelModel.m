@@ -38,6 +38,6 @@ NSString *haoge_springtwelve_touchflow_actionSymbol(NSString *action) {
 }
 double haoge_springtwelve_touchflow_panelNumber(NSDictionary *values,NSString *key) {
     (void)values;
-    NSDictionary *defaults=@{@"panelHeight":@360,@"panelColumns":@4,@"panelIconSize":@40,@"panelTextSize":@11,@"panelRowHeight":@88,@"panelCornerRadius":@30,@"panelDimAlpha":@0.18,@"panelOpenDuration":@0.28,@"panelCloseDuration":@0.18};
+    NSDictionary *defaults=@{@"panelHeight":@220,@"panelColumns":@4,@"panelIconSize":@40,@"panelTextSize":@11,@"panelRowHeight":@88,@"panelCornerRadius":@40,@"panelDimAlpha":@0.18,@"panelOpenDuration":@0.28,@"panelCloseDuration":@0.18};
     return [defaults[key] doubleValue];
 }
