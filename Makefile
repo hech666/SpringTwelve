@@ -34,6 +34,12 @@ ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
   HaogeSpringTwelve_LIBRARIES += roothide
 endif
 
+# TouchFlow remains a source addon inside the existing dylib, not a second package.
+include Addons/HaogeSpringTwelveTouchFlow/HaogeSpringTwelveTouchFlowAddon.mk
+HaogeSpringTwelve_FILES += $(HaogeSpringTwelveTouchFlow_RUNTIME_FILES)
+HaogeSpringTwelve_CFLAGS += $(HaogeSpringTwelveTouchFlow_INCLUDE_FLAGS)
+$(foreach source,$(HaogeSpringTwelveTouchFlow_RUNTIME_FILES),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra))
+
 include $(THEOS_MAKE_PATH)/tweak.mk
 
 SUBPROJECTS += HaogeSpringTwelvePrefs PowerHelper HaogeRealtimeHelper HaogeWeChatDirect

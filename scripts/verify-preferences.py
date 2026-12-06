@@ -7,7 +7,15 @@ resources = Path(sys.argv[1]) if len(sys.argv) > 1 else project/'HaogeSpringTwel
 contract = json.loads((project/'scripts/preferences-contract.json').read_text())
 root = plistlib.loads((resources/'HaogeSpringTwelveRoot.plist').read_bytes())
 pages = [('Phone','电话设置'),('DisableHide','禁用和隐藏'),('General','常规设置'),('Misc','杂七杂八')]
-assert len(root['items']) == 4
+assert len(root['items']) == 5
+assert root['items'][-1] == {
+    'cell':'PSLinkCell', 'label':'右侧上滑手势',
+    'detail':'HaogeSpringTwelveTouchFlowRootListController',
+}
+# Four legacy pages and their 39 keys are retained from build85.
+touchflow = project/'Addons/HaogeSpringTwelveTouchFlow'
+assert 'HaogeSpringTwelveTouchFlowRootListController : PSListController' in (touchflow/'Preferences/HaogeSpringTwelveTouchFlowRootListController.h').read_text()
+assert (touchflow/'Preferences/HaogeSpringTwelveTouchFlowRootListController.m').is_file()
 seen = {}
 for link,(name,title) in zip(root['items'], pages):
     cls = 'HaogeSpringTwelve'+name+'ListController'
@@ -51,4 +59,4 @@ for key,label in [('suppressBatteryServiceWarnings','屏蔽部件与维修记录
                   ('suppressActivationPrompt','屏蔽激活提示')]:
     assert [(x['label'],x['default']) for x in misc['items'] if x.get('key')==key] == [(label,False)]
     assert not any(x.get('key')==key for x in hidden['items']), ('guard left in old category',key)
-print(f'Preferences PASS: root=4 real links; per-cell setting counts={counts}; all {len(seen)} unique keys match contract; legacy Misc switch order/defaults retained; battery group is bottom-most with documented footer; plist parse PASS')
+print(f'Preferences PASS: root=5 real links (4 legacy pages + TouchFlow); per-cell setting counts={counts}; all {len(seen)} unique keys match contract; legacy Misc switch order/defaults retained; battery group is bottom-most with documented footer; plist parse PASS')
