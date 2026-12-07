@@ -86,8 +86,17 @@ def contains(s, *markers):
 def verify():
     for name, expected in BASELINE82.items():
         p = ROOT / name
-        require(p.is_file() and not p.is_symlink() and hashlib.sha256(p.read_bytes()).hexdigest() == expected,
-                '82 SHA-256 changed or missing: ' + name)
+        data = p.read_bytes() if p.is_file() and not p.is_symlink() else b''
+        if name == 'scripts/preferences-contract.json' and data:
+            # The sole new AppCleaner setting is additive; retain the exact-82
+            # digest for every original setting instead of replacing its pin.
+            values = json.loads(data)
+            require(values.pop('appSwitcherCleanerEnabled', None) == {
+                'cell':'PSSwitchCell', 'defaults':'com.haoge.springtwelve', 'default':False
+            }, 'AppCleaner is the sole permitted default-OFF contract addition')
+            data = (json.dumps(values, indent=2) + '\n').encode()
+        require(bool(data) and hashlib.sha256(data).hexdigest() == expected,
+                '82 SHA-256 changed or missing (original contract projection): ' + name)
     hook = text('Hooks/HaogeCallRecording.xm')
     # The modified coordinator is not byte-identical. Pin its shared worker and
     # tokenized control function separately; do not mislabel the whole hook unchanged.
@@ -232,7 +241,7 @@ def main():
             print('FAIL:', error, file=sys.stderr)
         print(f'FAIL structural verifier: {len(errors)} failures / {checks} checks', file=sys.stderr)
         return 1
-    print(f'PASS WeChat direct structural verifier: {checks} checks; {len(BASELINE82)} exact-82 SHA pins + 2 shared-worker/control spans')
+    print(f'PASS WeChat direct structural verifier: {checks} checks; {len(BASELINE82)-1} exact-82 file SHA pins + original-82 contract projection + 2 shared-worker/control spans')
     print('PASS source-only: default OFF, WeChat-only target, original-success lifecycle hooks, live claimed-PID checks, lease/session stop isolation and one worker')
     print('NOT PROVEN: authenticated Darwin sender, iOS compilation/linking, injection, audio, routing, permissions or real-device behavior; no iOS sample was run')
     return 0

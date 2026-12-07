@@ -40,6 +40,12 @@ HaogeSpringTwelve_FILES += $(HaogeSpringTwelveTouchFlow_RUNTIME_FILES)
 HaogeSpringTwelve_CFLAGS += $(HaogeSpringTwelveTouchFlow_INCLUDE_FLAGS)
 $(foreach source,$(HaogeSpringTwelveTouchFlow_RUNTIME_FILES),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra))
 
+# App-switcher cleanup stays source-only inside the existing SpringBoard injection.
+include Addons/HaogeSpringTwelveAppCleaner/Addon.mk
+HaogeSpringTwelve_FILES += $(HaogeSpringTwelveAppCleaner_RUNTIME_FILES)
+HaogeSpringTwelve_CFLAGS += $(HaogeSpringTwelveAppCleaner_INCLUDE_FLAGS)
+$(foreach source,$(HaogeSpringTwelveAppCleaner_RUNTIME_FILES),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra -Werror))
+
 include $(THEOS_MAKE_PATH)/tweak.mk
 
 SUBPROJECTS += HaogeSpringTwelvePrefs PowerHelper HaogeRealtimeHelper HaogeWeChatDirect

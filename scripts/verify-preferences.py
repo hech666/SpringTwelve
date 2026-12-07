@@ -41,6 +41,7 @@ assert [(x['key'], x['label']) for x in misc['items'] if 'key' in x and x.get('d
     ('suppressBatteryServiceWarnings', '屏蔽部件与维修记录'),
     ('suppressSoftwareUpdatePrompt', '屏蔽系统更新提示'),
     ('suppressActivationPrompt', '屏蔽激活提示'),
+    ('appSwitcherCleanerEnabled', '后台一键清理'),
     ('batteryInfoEnabled', '长按电池显示设备信息'),
     ('batteryInfoDuration', '显示时长'),
 ]

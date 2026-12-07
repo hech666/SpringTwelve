@@ -184,6 +184,11 @@
     "defaults": "com.haoge.springtwelve",
     "default": false
   },
+  "appSwitcherCleanerEnabled": {
+    "cell": "PSSwitchCell",
+    "defaults": "com.haoge.springtwelve",
+    "default": false
+  },
   "batteryInfoEnabled": {
     "cell": "PSSwitchCell",
     "defaults": "com.haoge.springtwelve",
