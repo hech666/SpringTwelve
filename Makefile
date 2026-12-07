@@ -40,6 +40,12 @@ HaogeSpringTwelve_FILES += $(HaogeSpringTwelveTouchFlow_RUNTIME_FILES)
 HaogeSpringTwelve_CFLAGS += $(HaogeSpringTwelveTouchFlow_INCLUDE_FLAGS)
 $(foreach source,$(HaogeSpringTwelveTouchFlow_RUNTIME_FILES),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra))
 
+# Fixed-default glass-alert source addon, merged into the existing SpringBoard dylib.
+include Addons/HaogeSpringTwelveGlassAlerts/HaogeSpringTwelveGlassAlertsAddon.mk
+HaogeSpringTwelve_FILES += $(HaogeSpringTwelveGlassAlerts_RUNTIME_FILES)
+HaogeSpringTwelve_CFLAGS += $(HaogeSpringTwelveGlassAlerts_INCLUDE_FLAGS)
+$(foreach source,$(HaogeSpringTwelveGlassAlerts_RUNTIME_FILES),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra -Werror))
+
 include $(THEOS_MAKE_PATH)/tweak.mk
 
 SUBPROJECTS += HaogeSpringTwelvePrefs PowerHelper HaogeRealtimeHelper HaogeWeChatDirect
