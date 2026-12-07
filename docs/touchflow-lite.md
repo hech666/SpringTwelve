@@ -1,28 +1,33 @@
-# 85 基线 + 右侧上滑精简手势（启动时序修订）
+# 右侧上滑精简手势：固定默认版
 
-本分支以已交付的设置合集 85 为唯一源码基线：commit `dc3f15912ad8cf705b8defea922710aacda7f938`，tree `49b696e36385c092ef8edcb98a8415167c6cc238`。原 179 文件已与 85 源码 ZIP 及远端 Git 树核对。仅 6 个宿主/CI/偏好接线文件改变；其余 173 个原文件保持字节相同，包括微信直连探针、微信命名、去录音悬浮窗、电话/CallKit 与 PCM/helper/MP3 后端。
+以已交付设置合集 88 为源码基线，commit `527bfb1be93750eea943201f313ad17f97c37391`。保留微信直连、微信命名、去录音悬浮窗及电话/CallKit、PCM/helper/MP3 后端，不改变其它设置合集功能。
 
-用户反馈 86 安装后 SpringBoard 黑屏，已提供的 IPS 与交付 86 主 dylib UUID 对应。该次异常链是 dyld initializer 中创建手势单例及震动对象，过早进入 UIScreen 主屏幕断言；不是对所有黑屏根因的概括。用户随后改为融合 85，并明确直接云编译。此分支不是原 85 包，也不是原 86 包，版本使用新的 CI 构建号，不覆盖旧交付或 main。
+## 唯一可调项
 
-## 接入与启动边界
+首页恢复原四个分类；“杂七杂八”中仅新增“启用右侧上滑手势”总开关，位于原电池设备信息组之前。不再提供独立手势分类、详情页或新增分组。未保存时默认 OFF；已有合法 NSNumber enabled 值继续沿用。配置域仍为 `com.haoge.springtwelve.touchflow`，不改包身份、路径、RootHide 规则或独立微信子项目。
 
-- 首页第五项“右侧上滑手势”，detail 为 `HaogeSpringTwelveTouchFlowRootListController`，并入原偏好 bundle；无独立 PreferenceLoader 入口或手势安装包。
-- `Addons/HaogeSpringTwelveTouchFlow/` 含 28 个 .h/.m 和 1 个 addon .mk；主库与偏好分别使用显式清单。原架构、包身份、RootHide 规则和微信独立子项目保留。
-- 主 ctor 仅在 SpringBoard 调用 bootstrap。bootstrap 仅注册 Foundation 通知及派发只读配置，不同步构造 UIKit 对象。收到 didFinishLaunching/didBecomeActive 后异步到主队列，且开关 ON，才依次创建管理器、安装 Hook、开始观察窗口；初始 OFF 不消耗 runtimeOnce。
-- Gestures.init 不创建震动对象；震动只在有效手势触发且配置快照一致时按需构造。延迟强反馈会重新检查开关/快照，但不保证纯取消而配置不变时的第二脉冲也被消除。
-- Hook 回调只查询已存在的 Gestures/Panel，不递归创建单例；热 OFF 禁用识别器而不清除已接管 session，继续消费对应 end/cancel。OFF 刷新不扫描窗口；不主动创建私有系统手势管理器。
-- 无启动 ready 事件的 late 注入保持关闭，等待下一次 didBecomeActive，不绕过启动门禁。
+其它参数固定，不提供绑定、动作选择、面板编辑、震动、锁屏或距离/宽度调节：
 
-## 功能范围
+- 第一档底部右侧上滑：系统截图，距离 110pt。
+- 第二档右侧上滑：固定八项快捷面板，距离 200pt。
+- 面板顺序：注销 SpringBoard、截图、开始/停止录屏、Kayoko 剪切板、微信付款码、支付宝付款码、微信扫一扫、支付宝扫一扫。
+- 震动中、锁屏禁止执行、右侧区域宽度 15%。
+- 面板沿用 88：高度 220pt、圆角 40pt、4 列两行；其余外观不变。
 
-只保留底部右侧上滑及第二档。动作仅注销 SpringBoard、截图、开始/停止录屏、Kayoko 剪切板、微信付款码、支付宝付款码、微信扫一扫、支付宝扫一扫。保留面板增删排序/直接动作与面板模式、震动四档、允许锁屏、近远距离和右侧宽度；不增加其它手势或动作后端。
+旧配置中的 bindings、allowLocked、hapticLevelV2、bottomDistance、bottomFarDistance、sidePercent 等值不再参与运行时快照，即使旧值已保存也采用以上固定值。不会主动删除、覆盖或迁移旧配置；仅偏好页可写 enabled，保持原子写、完整域镜像、专属 Darwin 通知与写入失败提示。注入端仍为只读。
 
-默认总开关 OFF、第一档截图、第二档八项面板、近 110pt、远 200pt、右侧 15%、震动中、锁屏执行 OFF。配置域 `com.haoge.springtwelve.touchflow`，不覆盖原 TouchFlow 或宿主设置；仅偏好页写配置。解锁竖屏两档、锁屏仅第一档直接动作的原限制保留；近远均 200pt 时第二档优先，不自动加 1pt。
+删去本模块全部独立设置控制器、绑定页、面板动作编辑/排序页、动作选择页源码及其编译清单。偏好 bundle 的 addon 清单仅保留存储单元，不再重复编译动作目录/面板模型。杂七杂八控制器精确按独立域+enabled 路由到该存储，其余原偏好仍走原读写与通知路径。
+
+## 启动与执行边界
+
+87 的启动门禁和按需震动对象保持不变：主 ctor 仅在 SpringBoard 调用 bootstrap，收到 readiness 后异步至主队列，且总开关 ON 才创建管理器、安装 Hook、开始观察窗口。初始 OFF 不消耗 runtimeOnce。Hook 回调只查询已存在单例，OFF 不扫描窗口，保留 end/cancel 清理。没有 readiness 的晚注入继续 fail-closed，等待下一次 didBecomeActive。
+
+仍只在解锁竖屏处理两档，松手执行当前档位，回退至第一档则截图；左侧与底部中间留给系统。锁屏现在固定禁用。付款/扫码依赖应用认证；Kayoko 需另行安装启用。不要同时启用抢占相同区域的手势插件。
 
 ## 验证边界
 
-保留 85 全部原 CI，新增手势源码合同与同源 Bootstrap/Foundation host 测试。host 单独编译真实 Bootstrap.m，用 Config/Gestures 等替身检查启动通知、ON/OFF、主队列异步和 once 顺序；不执行 UIKit、Substrate 或私有手势 API。Linux 只能静态检查并明确跳过 native host；macOS CI 才实际运行隔离场景。
+保留原录音回归、真实 Bootstrap/Foundation 12 个隔离启动场景与 RootHide 完整构建验包；新增实际 Shared.h、PanelModel.m、ActionCatalog.m 的 Foundation 配置测试，覆盖旧自定义/异常值不影响固定参数、总开关类型/默认、八动作顺序与面板 220/40。Linux 只做静态及严格 arm64e 对象检查，不冒充 native 执行；macOS CI 才执行 Foundation 测试。
 
-本说明不代表云构建成功或设备验收；构建状态、产物哈希另见交付检查点。私有 ABI、窗口场景、锁屏/解锁及 saved-ON 冷启动均仍需真机测试。Kayoko 需另装并启用；付款/扫码依赖应用版本与认证。
+构建状态与成品哈希见交付检查点；源码、对象或 CI 通过不等于真机启动、UIKit/私有手势 API 或外观效果已验收。
 
 来源：<https://github.com/hech666/TouchFlow>，固定 `679a61b0f4ff7874757f808af1a47c7fe42db8b0`；保留作者归属与原接口参考。该上游快照未发现 LICENSE，不据此主张特定开源许可。

@@ -7,7 +7,7 @@ R=Path(__file__).resolve().parent.parent
 A=R/'Addons/HaogeSpringTwelveTouchFlow'
 listed=subprocess.check_output(['rg','--files','-uuu',str(A)],text=True).splitlines()
 files=sorted(Path(x) for x in listed)
-assert len(files)==29 and sum(f.suffix in {'.m','.h'} for f in files)==28
+assert len(files)==23 and sum(f.suffix in {'.m','.h'} for f in files)==22
 texts={f:f.read_text() for f in files if f.suffix in {'.m','.h'}}
 alltext='\n'.join(texts.values())
 for token in ('HaogeTouchFlow','haoge_touchflow_','com.haoge.touchflow','bottomLeft','statusLeft','statusRight','desktopLongPress','statusDistance','longPressDuration','SBRootFolderView','_handleStatusBarPullDownGesture:','AVFoundation','MediaRemote','runShortcut','openApp','needsValue','actionNeedsValue'):
@@ -51,11 +51,11 @@ bootstrap=(A/'Hooks/HaogeSpringTwelveTouchFlowBootstrap.m').read_text()
 assert all(s in bootstrap for s in ('com.apple.springboard','processName','dispatch_get_main_queue','dispatch_once','installHooks'))
 assert not re.search(r'__attribute__\s*\(\(\s*constructor|^\s*%ctor',bootstrap,re.M)
 links=plistlib.loads((R/'HaogeSpringTwelvePrefs/Resources/HaogeSpringTwelveRoot.plist').read_bytes())['items']
-assert len(links)==5 and links[-1]=={'cell':'PSLinkCell','label':'右侧上滑手势','detail':'HaogeSpringTwelveTouchFlowRootListController'}
+assert len(links)==4 and links[-1]=={'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
 geometry=(A/'Sources/HaogeSpringTwelveTouchFlowGeometry.h').read_text()
 assert '*farDistance=*nearDistance+1' not in geometry
 assert geometry.index('upward(dx,dy,farDistance)')<geometry.index('upward(dx,dy,nearDistance)')
 assert (R/'HaogeWeChatDirect/HaogeWeChatDirect.xm').is_file()
 assert (R/'Sources/HaogeCallRecorderWeChatNamingContext.h').is_file()
 assert 'RecordingIndicator' not in (R/'Hooks/HaogeCallRecording.xm').read_text()
-print('TouchFlow PASS: exact 2 triggers/8 actions, 28 .h/.m, imports/lexical structure, read-only runtime, explicit 85 launch-gated startup, legacy WeChat direct/naming + no recording overlay retained, single-dylib/prefs integration and 5th page; source contract only, NOT compilation/device tests.')
+print('TouchFlow PASS: exact 2 triggers/8 actions, 22 .h/.m, imports/lexical structure, read-only runtime, explicit launch-gated startup, legacy WeChat direct/naming + no recording overlay retained, single-dylib integration and Misc-only master switch; source contract only, NOT compilation/device tests.')

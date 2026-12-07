@@ -15,7 +15,7 @@ contract=json.loads((R/'scripts/preferences-contract.json').read_text())
 resource_dir = R/'HaogeSpringTwelvePrefs/Resources'
 source_items = [item for path in resource_dir.glob('*.plist')
                 for item in plistlib.loads(path.read_bytes()).get('items', [])
-                if item.get('key')]
+                if item.get('key') and item.get('defaults') == 'com.haoge.springtwelve']
 source_switches = {item['key'] for item in source_items if item.get('cell') == 'PSSwitchCell'}
 contract_switches = {key for key, value in contract.items() if value.get('cell') == 'PSSwitchCell'}
 assert source_switches == contract_switches

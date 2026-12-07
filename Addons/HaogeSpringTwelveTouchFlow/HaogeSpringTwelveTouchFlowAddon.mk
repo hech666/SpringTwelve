@@ -15,11 +15,6 @@ HaogeSpringTwelveTouchFlow_RUNTIME_FILES := \
   $(HaogeSpringTwelveTouchFlow_ADDON_DIR)/Sources/HaogeSpringTwelveTouchFlowExtendedActions.m \
   $(HaogeSpringTwelveTouchFlow_ADDON_DIR)/Sources/HaogeSpringTwelveTouchFlowPanel.m
 HaogeSpringTwelveTouchFlow_PREFERENCES_FILES := \
-  $(HaogeSpringTwelveTouchFlow_SHARED_FILES) \
-  $(HaogeSpringTwelveTouchFlow_ADDON_DIR)/Preferences/HaogeSpringTwelveTouchFlowRootListController.m \
-  $(HaogeSpringTwelveTouchFlow_ADDON_DIR)/Preferences/HaogeSpringTwelveTouchFlowBindingController.m \
-  $(HaogeSpringTwelveTouchFlow_ADDON_DIR)/Preferences/HaogeSpringTwelveTouchFlowPanelSettings.m \
-  $(HaogeSpringTwelveTouchFlow_ADDON_DIR)/Preferences/HaogeSpringTwelveTouchFlowActionPickerController.m \
   $(HaogeSpringTwelveTouchFlow_ADDON_DIR)/Preferences/HaogeSpringTwelveTouchFlowStorage.m
 HaogeSpringTwelveTouchFlow_INCLUDE_FLAGS := \
   -I$(HaogeSpringTwelveTouchFlow_ADDON_DIR)/Headers \
@@ -37,7 +32,7 @@ HaogeSpringTwelveTouchFlow_INCLUDE_FLAGS := \
 # FUTURE_PREFS_PRIVATE_FRAMEWORKS += Preferences
 # Hooks/*.m MUST be explicitly included; an old Hooks/*.xm wildcard will miss them.
 # Preferences must NOT compile Config/Gestures/Actions/ExtendedActions/Panel/Bootstrap/Hooks.
-# Link the two SHARED_FILES once in each separate target, never twice within one target.
+# Catalog/model are runtime-only now; Misc hosts the switch and Prefs compiles Storage only.
 # No SDK, ARCHS, scheme, deployment target, version, or package settings are chosen here.
 # Future SpringBoard host startup calls haoge_springtwelve_touchflow_bootstrap();
-# Future host Preferences detail uses HaogeSpringTwelveTouchFlowRootListController.
+# Host Misc reads/writes only the enabled key through the TouchFlow storage domain.

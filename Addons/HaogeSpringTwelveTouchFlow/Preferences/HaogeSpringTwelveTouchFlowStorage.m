@@ -1,8 +1,12 @@
 #import "HaogeSpringTwelveTouchFlowStorage.h"
-#import "HaogeSpringTwelveTouchFlowShared.h"
-// The PreferenceBundle is the only caller allowed to write.
+// The PreferenceBundle can write only the master switch. Legacy keys stay inert.
 BOOL haoge_springtwelve_touchflow_writePreference(NSString *key, id value, NSError **error) {
-    if (![@[@"enabled",@"allowLocked",@"hapticLevelV2",@"bottomDistance",@"bottomFarDistance",@"sidePercent",@"bindings"] containsObject:key]) return NO;
+    if (![key isEqual:@"enabled"] || ![value isKindOfClass:NSNumber.class]) {
+        if (error) *error=[NSError errorWithDomain:HaogeSpringTwelveTouchFlowPreferencesDomain code:3
+            userInfo:@{NSLocalizedDescriptionKey:@"Only the enabled switch can be changed"}];
+        return NO;
+    }
+    value=@([value boolValue]);
     NSString *path = haoge_springtwelve_touchflow_preferencesPath();
     if (key.length == 0 || path.length == 0) {
         if (error) {
@@ -28,13 +32,7 @@ BOOL haoge_springtwelve_touchflow_writePreference(NSString *key, id value, NSErr
     } else {
         values = [haoge_springtwelve_touchflow_readPreferences() mutableCopy];
     }
-    if ([key isEqual:HaogeSpringTwelveTouchFlowBindingsKey] && [value isKindOfClass:NSDictionary.class]) {
-        NSMutableDictionary *clean=[NSMutableDictionary dictionary];
-        for (NSString *trigger in haoge_springtwelve_touchflow_triggerIDs()) if (value[trigger]) clean[trigger]=haoge_springtwelve_touchflow_binding(@{HaogeSpringTwelveTouchFlowBindingsKey:value},trigger);
-        value=[clean copy];
-    }
-    if (value) values[key] = value;
-    else [values removeObjectForKey:key];
+    values[@"enabled"] = value;
     if (![manager createDirectoryAtPath:[path stringByDeletingLastPathComponent]
             withIntermediateDirectories:YES attributes:nil error:error]) {
         return NO;

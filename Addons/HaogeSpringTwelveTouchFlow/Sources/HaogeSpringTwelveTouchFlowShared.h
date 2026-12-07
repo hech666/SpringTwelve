@@ -34,20 +34,14 @@ static inline BOOL haoge_springtwelve_touchflow_bindingEnabled(NSDictionary *bin
     if (haoge_springtwelve_touchflow_hasPanelMode(binding)) return haoge_springtwelve_touchflow_panelItems(binding[@"panelItems"]).count>0;
     return haoge_springtwelve_touchflow_actionSupported(binding[@"action"]);
 }
-// Shared normalization for Preferences and runtime; never writes defaults to disk.
+// Only the master switch is persisted. Legacy tunables and bindings are ignored,
+// not migrated or written by the injected runtime.
 static inline NSDictionary *haoge_springtwelve_touchflow_resolvedPreferences(NSDictionary *raw) {
     if (![raw isKindOfClass:NSDictionary.class]) raw=@{};
-    NSMutableDictionary *values=[NSMutableDictionary dictionary];
-    for (NSString *key in @[@"enabled",@"allowLocked"]) values[key]=@([raw[key] isKindOfClass:NSNumber.class]&&[raw[key] boolValue]);
-    double near=[raw[@"bottomDistance"] isKindOfClass:NSNumber.class]?[raw[@"bottomDistance"] doubleValue]:110;
-    double far=[raw[@"bottomFarDistance"] isKindOfClass:NSNumber.class]?[raw[@"bottomFarDistance"] doubleValue]:200;
-    haoge_springtwelve_touchflow_clampDistances(&near,&far);
-    values[@"bottomDistance"]=@(near);values[@"bottomFarDistance"]=@(far);
-    double side=[raw[@"sidePercent"] isKindOfClass:NSNumber.class]?[raw[@"sidePercent"] doubleValue]:15;
-    values[@"sidePercent"]=@(haoge_springtwelve_touchflow_finiteClamp(side,15,10,33));
-    double level=[raw[@"hapticLevelV2"] isKindOfClass:NSNumber.class]?[raw[@"hapticLevelV2"] doubleValue]:2;
-    values[@"hapticLevelV2"]=@((NSInteger)haoge_springtwelve_touchflow_finiteClamp(level,2,0,3));
-    NSMutableDictionary *bindings=[NSMutableDictionary dictionary];
-    for (NSString *trigger in haoge_springtwelve_touchflow_triggerIDs()) bindings[trigger]=haoge_springtwelve_touchflow_binding(raw,trigger);
-    values[HaogeSpringTwelveTouchFlowBindingsKey]=[bindings copy];return [values copy];
+    BOOL enabled=[raw[@"enabled"] isKindOfClass:NSNumber.class]&&[raw[@"enabled"] boolValue];
+    return @{@"enabled":@(enabled),@"allowLocked":@NO,@"bottomDistance":@110,
+        @"bottomFarDistance":@200,@"sidePercent":@15,@"hapticLevelV2":@2,
+        HaogeSpringTwelveTouchFlowBindingsKey:@{
+            @"bottomRight":haoge_springtwelve_touchflow_defaultBinding(@"bottomRight"),
+            @"bottomRightFar":haoge_springtwelve_touchflow_defaultBinding(@"bottomRightFar")}};
 }

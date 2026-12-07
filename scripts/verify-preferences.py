@@ -7,16 +7,10 @@ resources = Path(sys.argv[1]) if len(sys.argv) > 1 else project/'HaogeSpringTwel
 contract = json.loads((project/'scripts/preferences-contract.json').read_text())
 root = plistlib.loads((resources/'HaogeSpringTwelveRoot.plist').read_bytes())
 pages = [('Phone','电话设置'),('DisableHide','禁用和隐藏'),('General','常规设置'),('Misc','杂七杂八')]
-assert len(root['items']) == 5
-assert root['items'][-1] == {
-    'cell':'PSLinkCell', 'label':'右侧上滑手势',
-    'detail':'HaogeSpringTwelveTouchFlowRootListController',
-}
-# Four legacy pages and their 39 keys are retained from build85.
-touchflow = project/'Addons/HaogeSpringTwelveTouchFlow'
-assert 'HaogeSpringTwelveTouchFlowRootListController : PSListController' in (touchflow/'Preferences/HaogeSpringTwelveTouchFlowRootListController.h').read_text()
-assert (touchflow/'Preferences/HaogeSpringTwelveTouchFlowRootListController.m').is_file()
+assert len(root['items']) == 4
+# The original 39 primary-domain keys remain unchanged; TouchFlow is separate.
 seen = {}
+touchflow_items = []
 for link,(name,title) in zip(root['items'], pages):
     cls = 'HaogeSpringTwelve'+name+'ListController'
     assert link == {'cell':'PSLinkCell','label':title,'detail':cls}, link
@@ -26,6 +20,10 @@ for link,(name,title) in zip(root['items'], pages):
     values = [d for d in page['items'] if 'key' in d]
     assert values, (title, 'page has no setting keys')
     for item in values:
+        if item.get('defaults') == 'com.haoge.springtwelve.touchflow':
+            assert name == 'Misc' and item == {'cell':'PSSwitchCell', 'label':'启用右侧上滑手势', 'key':'enabled', 'defaults':'com.haoge.springtwelve.touchflow', 'default':False}
+            touchflow_items.append(item)
+            continue
         key = item['key']; assert key not in seen, ('Duplicate key',key)
         seen[key] = {k:item[k] for k in ['cell','defaults','default','PostNotification','min','max','step'] if k in item}
     controller = (project/'HaogeSpringTwelvePrefs'/(cls+'.m')).read_text()
@@ -35,7 +33,8 @@ assert seen == contract, ('Lost/added/changed keys', set(contract)-set(seen),set
 for path in resources.glob('*.plist'):
     plistlib.loads(path.read_bytes())
 misc = plistlib.loads((resources/'HaogeSpringTwelveMisc.plist').read_bytes())
-assert [(x['key'], x['label']) for x in misc['items'] if 'key' in x] == [
+assert len(touchflow_items) == 1
+assert [(x['key'], x['label']) for x in misc['items'] if 'key' in x and x.get('defaults') != 'com.haoge.springtwelve.touchflow'] == [
     ('ios27StatusBarEnabled', 'iOS27 状态栏'),
     ('motionX120HzRecordingEnabled', '120hz加120hz 录屏'),
     ('weTypeVoiceNoJump', '微信输入法语音免跳转'),
@@ -59,4 +58,4 @@ for key,label in [('suppressBatteryServiceWarnings','屏蔽部件与维修记录
                   ('suppressActivationPrompt','屏蔽激活提示')]:
     assert [(x['label'],x['default']) for x in misc['items'] if x.get('key')==key] == [(label,False)]
     assert not any(x.get('key')==key for x in hidden['items']), ('guard left in old category',key)
-print(f'Preferences PASS: root=5 real links (4 legacy pages + TouchFlow); per-cell setting counts={counts}; all {len(seen)} unique keys match contract; legacy Misc switch order/defaults retained; battery group is bottom-most with documented footer; plist parse PASS')
+print(f'Preferences PASS: root=4 original links; Misc adds exactly one independent-domain TouchFlow master switch; per-cell setting counts={counts}; all {len(seen)} unique keys match contract; legacy Misc switch order/defaults retained; battery group is bottom-most with documented footer; plist parse PASS')

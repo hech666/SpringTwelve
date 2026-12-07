@@ -1,6 +1,7 @@
 #import "HaogeSpringTwelveRootListController.h"
 #import "HaogeSpringTwelveMotionXActivation.h"
 #import "HaogeSpringTwelvePaths.h"
+#import "HaogeSpringTwelveTouchFlowStorage.h"
 #import <Preferences/PSSpecifier.h>
 #import <UIKit/UIKit.h>
 #import <spawn.h>
@@ -54,8 +55,29 @@ static int haoge_springtwelve_restartMotionXServices(void) {
     return @"HaogeSpringTwelveMisc";
 }
 
+- (id)readPreferenceValue:(PSSpecifier *)specifier {
+    if ([[specifier propertyForKey:@"defaults"] isEqual:HaogeSpringTwelveTouchFlowPreferencesDomain] &&
+        [[specifier propertyForKey:@"key"] isEqual:@"enabled"]) {
+        id value=haoge_springtwelve_touchflow_readPreferences()[@"enabled"];
+        return @([value isKindOfClass:NSNumber.class]&&[value boolValue]);
+    }
+    return [super readPreferenceValue:specifier];
+}
+
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
+    if ([[specifier propertyForKey:@"defaults"] isEqual:HaogeSpringTwelveTouchFlowPreferencesDomain] &&
+        [key isEqual:@"enabled"]) {
+        NSError *error=nil;
+        if (!haoge_springtwelve_touchflow_writePreference(@"enabled",value,&error)) {
+            UIAlertController *alert=[UIAlertController alertControllerWithTitle:@"设置未保存"
+                message:error.localizedDescription?:@"无法写入手势配置。" preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"确定" style:UIAlertActionStyleDefault handler:nil]];
+            [self presentViewController:alert animated:YES completion:nil];
+        }
+        [self reloadSpecifier:specifier];
+        return;
+    }
     if ([key isEqualToString:@"batteryInfoDuration"]) {
         double minimum = 1.0;
         double maximum = 30.0;
