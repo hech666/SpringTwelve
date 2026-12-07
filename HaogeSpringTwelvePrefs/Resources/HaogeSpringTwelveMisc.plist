@@ -100,6 +100,26 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>玻璃弹窗</string>
+			<key>footerText</key>
+			<string>修改后请点击右上角“注销”生效。关闭后恢复系统弹窗；请勿与其他弹窗美化插件同时启用。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>启用玻璃弹窗</string>
+			<key>key</key>
+			<string>glassAlertsEnabled</string>
+			<key>defaults</key>
+			<string>com.haoge.springtwelve</string>
+			<key>default</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>电池设备信息</string>
 			<key>footerText</key>
 			<string>长按 0.4 秒显示；未取得数据以“—”显示；CPU 频率为型号静态值。</string>

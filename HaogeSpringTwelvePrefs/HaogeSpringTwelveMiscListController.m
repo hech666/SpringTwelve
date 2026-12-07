@@ -2,6 +2,7 @@
 #import "HaogeSpringTwelveMotionXActivation.h"
 #import "HaogeSpringTwelvePaths.h"
 #import "HaogeSpringTwelveTouchFlowStorage.h"
+#import "HaogeSpringTwelvePreferences.h"
 #import <Preferences/PSSpecifier.h>
 #import <UIKit/UIKit.h>
 #import <spawn.h>
@@ -56,6 +57,11 @@ static int haoge_springtwelve_restartMotionXServices(void) {
 }
 
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
+    if ([[specifier propertyForKey:@"defaults"] isEqual:HaogeSpringTwelvePreferencesDomain] &&
+        [[specifier propertyForKey:@"key"] isEqual:@"glassAlertsEnabled"]) {
+        id value = haoge_springtwelve_readPreferences()[@"glassAlertsEnabled"];
+        return @(![value isKindOfClass:NSNumber.class] || [value boolValue]);
+    }
     if ([[specifier propertyForKey:@"defaults"] isEqual:HaogeSpringTwelveTouchFlowPreferencesDomain] &&
         [[specifier propertyForKey:@"key"] isEqual:@"enabled"]) {
         id value=haoge_springtwelve_touchflow_readPreferences()[@"enabled"];

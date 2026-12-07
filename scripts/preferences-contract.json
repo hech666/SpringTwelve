@@ -196,5 +196,10 @@
     "min": 1,
     "max": 30,
     "step": 1
+  },
+  "glassAlertsEnabled": {
+    "cell": "PSSwitchCell",
+    "defaults": "com.haoge.springtwelve",
+    "default": true
   }
 }

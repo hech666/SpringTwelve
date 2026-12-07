@@ -86,8 +86,17 @@ def contains(s, *markers):
 def verify():
     for name, expected in BASELINE82.items():
         p = ROOT / name
-        require(p.is_file() and not p.is_symlink() and hashlib.sha256(p.read_bytes()).hexdigest() == expected,
-                '82 SHA-256 changed or missing: ' + name)
+        data = p.read_bytes() if p.is_file() and not p.is_symlink() else b''
+        if name == 'scripts/preferences-contract.json' and data:
+            # Only the authorized GlassAlerts switch may extend the exact 39-key
+            # baseline. Retain its original SHA pin rather than replacing it.
+            original = json.loads(data)
+            added = original.pop('glassAlertsEnabled', None)
+            require(added == {'cell':'PSSwitchCell','defaults':'com.haoge.springtwelve','default':True},
+                    'GlassAlerts must add exactly its default-ON switch contract')
+            data = (json.dumps(original, ensure_ascii=False, indent=2) + '\n').encode()
+        require(hashlib.sha256(data).hexdigest() == expected,
+                '82 SHA-256 changed or missing (contract original-key projection): ' + name)
     hook = text('Hooks/HaogeCallRecording.xm')
     # The modified coordinator is not byte-identical. Pin its shared worker and
     # tokenized control function separately; do not mislabel the whole hook unchanged.

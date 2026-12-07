@@ -8,7 +8,7 @@ contract = json.loads((project/'scripts/preferences-contract.json').read_text())
 root = plistlib.loads((resources/'HaogeSpringTwelveRoot.plist').read_bytes())
 pages = [('Phone','电话设置'),('DisableHide','禁用和隐藏'),('General','常规设置'),('Misc','杂七杂八')]
 assert len(root['items']) == 4
-# The original 39 primary-domain keys remain unchanged; TouchFlow is separate.
+# The original 39 primary-domain keys plus one default-ON GlassAlerts switch; TouchFlow is separate.
 seen = {}
 touchflow_items = []
 for link,(name,title) in zip(root['items'], pages):
@@ -41,6 +41,7 @@ assert [(x['key'], x['label']) for x in misc['items'] if 'key' in x and x.get('d
     ('suppressBatteryServiceWarnings', '屏蔽部件与维修记录'),
     ('suppressSoftwareUpdatePrompt', '屏蔽系统更新提示'),
     ('suppressActivationPrompt', '屏蔽激活提示'),
+    ('glassAlertsEnabled', '启用玻璃弹窗'),
     ('batteryInfoEnabled', '长按电池显示设备信息'),
     ('batteryInfoDuration', '显示时长'),
 ]
@@ -58,4 +59,4 @@ for key,label in [('suppressBatteryServiceWarnings','屏蔽部件与维修记录
                   ('suppressActivationPrompt','屏蔽激活提示')]:
     assert [(x['label'],x['default']) for x in misc['items'] if x.get('key')==key] == [(label,False)]
     assert not any(x.get('key')==key for x in hidden['items']), ('guard left in old category',key)
-print(f'Preferences PASS: root=4 original links; Misc adds exactly one independent-domain TouchFlow master switch; per-cell setting counts={counts}; all {len(seen)} unique keys match contract; legacy Misc switch order/defaults retained; battery group is bottom-most with documented footer; plist parse PASS')
+print(f'Preferences PASS: root=4 original links; Misc retains independent-domain TouchFlow switch and adds default-ON glassAlertsEnabled; per-cell setting counts={counts}; all {len(seen)} unique keys match contract; legacy Misc switch order/defaults retained; battery group is bottom-most with documented footer; plist parse PASS')

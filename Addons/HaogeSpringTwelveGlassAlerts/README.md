@@ -1,21 +1,20 @@
-# 5.2.0-89 固定默认玻璃弹窗（本地源码候选）
+# 玻璃弹窗模块（93 基线 + 总开关）
 
-这是并入 89 主库的插件内源码 addon，不是额外 tweak、package、PreferenceLoader 页面或独立设置。默认直接启用固定值，不添加偏好键、通知、配置文件或 UI。
+这是并入设置合集主库的源码 addon，不是额外 tweak、package 或独立设置页。普通/远程弹窗逻辑及固定材质参数沿用 5.2.0-93。
 
-- 普通 UIAlertController / action sheet 覆盖、action handler 转发、文本框、键盘适配、长内容滚动和动画。
-- 对原插件覆盖的 NiceCaller 双卡列表及两种精确系统远程授权提示保留支持门禁；远程布局仍用其原生独立参数。
-- 普通弹窗默认卡片 328 pt 宽、圆角 34 pt、按钮高 50 pt / 间距 10 pt，超薄系统材质。共享默认表在 `Sources/HaogeSpringTwelveGlassAlertsShared.m`。
-- SpringBoard only。启动入口只注册通知；离开注入器 constructor 栈并收到 application-ready 通知后，在主线程一次性安装 UIKit Hooks。远程系统弹窗逻辑只对其原恢复支持的 iOS 15–17 条件生效。
-- 全部自定义类/方法/key/header/源文件使用 `HaogeSpringTwelveGlassAlerts` / `haoge_springtwelve_glassalerts` 插件命名空间。无原 GlassSuiteX dylib、授权代码或其它模块。
+## 开关
 
-## 接线
+入口：设置合集 → 杂七杂八 → 玻璃弹窗 → 启用玻璃弹窗。
 
-现有 89 主 Makefile 显式包含此 addon manifest，并将 5 个 Objective-C 单元并入既有 `HaogeSpringTwelve` dylib。主启动源码在 SpringBoard 分支中调用 bootstrap。无新 Filter、package、target、subproject、PreferenceLoader 或配置变更。
+- 使用现有主域 `com.haoge.springtwelve` 的唯一新键 `glassAlertsEnabled`，默认开启，以保持 93 的既有默认行为。
+- 沿用原设置控制器的原子写入、错误提示及配置存储，不创建新文件路径或独立配置域。
+- **更改后须点击右上角“注销”生效**，不自动注销/重启，也不动态拆除正在显示的弹窗。
+- SpringBoard 收到 launch/active 通知后，离开 constructor 栈，在主队列单次安装块中读取现有 Config 快照。缺键或非 NSNumber 沿用开启；NSNumber 按 boolValue 处理。
+- 关闭状态消费本次启动安装机会而不调用 `HaogeSpringTwelveGlassAlertsInstallHooks()`；同次 SpringBoard 生命周期内后续 active 通知不会重新安装，直至用户注销。
+- 启用状态仍使用普通弹窗 328pt 宽、34pt 圆角、50pt 按钮、10pt 间距及超薄材质；远程授权弹窗保留独立布局和原有 iOS15–17/extension 门禁。
 
-这是对 89 源树的本地独立候选：仅两份原文件（主 Makefile、`HaogeSpringTwelveMain.xm`）接线，其余 89 文件与已交付源码逐项字节相同。见候选根目录的 `CHECKPOINT.md` 和 `evidence/glassalerts-local-validation.json`。
+## 边界
 
-## 验证边界
+仍在原主 dylib 中编译五个 `.m`，无新 filter、target、subproject 或额外 PreferenceBundle。未修改原录音、微信、TouchFlow、共享存储实现及普通/远程弹窗呈现源码。
 
-在已配置的 SDK 环境下，5 个新增 `.m` 以现代 arm64e、ARC/exceptions、`-Wall -Wextra -Werror` 编译，诊断为零；五对象做过 relocatable link，插件自身符号已解析。ld64 的现存框架搜索项仅有 `-F/System/Library/Frameworks/` not found 警告。
-
-没有运行完整 Theos/RootHide/Rootless build，没有生成或验收 deb，没有云 dispatch、提交/push、安装、注销或真机 UI 验证。源码是从指定上传包语义重建而来，并非作者原源码；对象编译与局部链接不能证明 UIKit 动态行为或视觉像素级相同。初次启用可能改变部分系统弹窗的交互呈现；若与原插件并启，重复 UIKit Hooks 可能冲突。
+源码来自对指定上传包的语义重建，并非作者原始源码。静态合同与对象编译不能代替完整 RootHide 打包或真机验证。关闭仅表示本模块不安装 hook，不会关闭其他插件；试装时请停用原 GlassSuiteX 或同类弹窗美化插件。

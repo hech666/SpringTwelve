@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import "HaogeSpringTwelveGlassAlertsAddon.h"
+#import "HaogeSpringTwelveConfig.h"
 
 static BOOL haoge_springtwelve_glassalerts_applicationReady;
 
@@ -17,6 +18,12 @@ static void haoge_springtwelve_glassalerts_requestInstall(BOOL applicationReady)
         if (!haoge_springtwelve_glassalerts_applicationReady) return;
         static dispatch_once_t installOnce;
         dispatch_once(&installOnce, ^{
+            // Latch for this SpringBoard lifetime. Changing this switch requires
+            // a respring; do not partially unhook an alert already on screen.
+            id value = [[HaogeSpringTwelveConfig haoge_springtwelve_shared]
+                haoge_springtwelve_valueForKey:@"glassAlertsEnabled" defaultValue:@YES];
+            BOOL enabled = ![value isKindOfClass:NSNumber.class] || [value boolValue];
+            if (!enabled) return;
             HaogeSpringTwelveGlassAlertsInstallHooks();
         });
     });

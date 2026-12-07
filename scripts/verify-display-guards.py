@@ -19,9 +19,10 @@ source_items = [item for path in resource_dir.glob('*.plist')
 source_switches = {item['key'] for item in source_items if item.get('cell') == 'PSSwitchCell'}
 contract_switches = {key for key, value in contract.items() if value.get('cell') == 'PSSwitchCell'}
 assert source_switches == contract_switches
-legacy_switches = source_switches - {'batteryInfoEnabled'}
+legacy_switches = source_switches - {'batteryInfoEnabled', 'glassAlertsEnabled'}
 assert len(legacy_switches) == 37
-assert len(source_switches) == len(legacy_switches) + 1
+assert len(source_switches) == len(legacy_switches) + 2
+assert contract['glassAlertsEnabled']=={'cell':'PSSwitchCell','defaults':'com.haoge.springtwelve','default':True}
 assert contract['batteryInfoEnabled']=={'cell':'PSSwitchCell','defaults':'com.haoge.springtwelve','default':False}
 assert contract['batteryInfoDuration']=={'cell':'PSSliderCell','defaults':'com.haoge.springtwelve','default':8,'min':1,'max':30,'step':1}
 assert 'batteryInfoFastChargeWatts' not in contract
