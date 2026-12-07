@@ -65,7 +65,10 @@ static void haoge_springtwelve_appcleaner_feedback(void) {
     if (gesture != haoge_springtwelve_appcleaner_pan || !haoge_springtwelve_appcleaner_active()) return NO;
     UIView *view = haoge_springtwelve_appcleaner_view;
     if (!haoge_springtwelve_appcleaner_cardMode(view) || !haoge_springtwelve_appcleaner_cardSafe(view, gesture) ||
-        !haoge_springtwelve_appcleaner_cardIdentifiers(view).count) return NO;
+        !haoge_springtwelve_appcleaner_cardIdentifiers(view).count) {
+        haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagPanRejected);
+        return NO;
+    }
     CGPoint velocity = [(UIPanGestureRecognizer *)gesture velocityInView:view];
     return haoge_springtwelve_appcleaner_policyDirection(velocity.x, velocity.y);
 }
@@ -78,6 +81,7 @@ static void haoge_springtwelve_appcleaner_feedback(void) {
     UIView *view = haoge_springtwelve_appcleaner_view;
     if (!haoge_springtwelve_appcleaner_active() || !haoge_springtwelve_appcleaner_cardMode(view) ||
         !haoge_springtwelve_appcleaner_cardSafe(view, pan)) {
+        haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagPanRejected);
         haoge_springtwelve_appcleaner_armed = NO;
         haoge_springtwelve_appcleaner_beganIdentifiers = nil;
         return;
@@ -283,5 +287,6 @@ static void haoge_springtwelve_appcleaner_feedback(void) {
     button.alpha = 1;
     button.enabled = !button->haoge_springtwelve_appcleaner_busy;
     button.userInteractionEnabled = YES;
+    haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagButtonVisible);
 }
 @end

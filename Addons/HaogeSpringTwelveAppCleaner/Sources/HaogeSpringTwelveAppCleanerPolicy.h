@@ -48,6 +48,25 @@ static inline bool haoge_springtwelve_appcleaner_policyInteraction(bool known, b
         isfinite(area) && isfinite(visibleArea) && area > 0 && visibleArea > 0 &&
         visibleArea >= area * 0.95;
 }
+/* Select at least one genuinely frontmost overview card. Occluded neighbours are
+ * normal in the switcher and cannot veto an otherwise safe foreground card. */
+static inline bool haoge_springtwelve_appcleaner_policyOverviewCard(double windowWidth, double windowHeight,
+    double x, double y, double width, double height) {
+    if (!isfinite(windowWidth) || !isfinite(windowHeight) || !isfinite(x) || !isfinite(y) ||
+        !isfinite(width) || !isfinite(height) || windowWidth <= 0 || windowHeight <= 0 ||
+        width <= 0 || height <= 0) return false;
+    double ratio = width / windowWidth, middleX = x + width * 0.5, middleY = y + height * 0.5;
+    return isfinite(middleX) && isfinite(middleY) && ratio >= 0.4 && ratio <= 0.73 &&
+        middleX > 0 && middleX < windowWidth && middleY > windowHeight * 0.35 && middleY < windowHeight * 0.65;
+}
+static inline bool haoge_springtwelve_appcleaner_policyAccumulateFront(bool alreadySafe,
+    bool overviewGeometry, bool interactionSafe) {
+    return alreadySafe || (overviewGeometry && interactionSafe);
+}
+static inline bool haoge_springtwelve_appcleaner_policySettleCurrent(bool active,
+    unsigned long long expected, unsigned long long current, unsigned remaining) {
+    return active && expected == current && remaining > 0 && remaining <= 4;
+}
 static inline bool haoge_springtwelve_appcleaner_policyLifecycle(bool exiting, bool willAppear,
                                                                bool willDisappear, bool didAppear) {
     if (willAppear || willDisappear) return true;

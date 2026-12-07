@@ -1,6 +1,7 @@
 #import "HaogeSpringTwelveAppCleanerAddon.h"
 #import "HaogeSpringTwelveAppCleanerInternal.h"
 #import "HaogeSpringTwelveConfig.h"
+#import "HaogeSpringTwelvePaths.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <string.h>
@@ -19,6 +20,53 @@ static void (*haoge_springtwelve_appcleaner_originalControllerLayout)(id, SEL);
 static void (*haoge_springtwelve_appcleaner_originalDisappear)(id, SEL, BOOL);
 static void (*haoge_springtwelve_appcleaner_originalWillAppear)(id, SEL, BOOL);
 static void (*haoge_springtwelve_appcleaner_originalDidAppear)(id, SEL, BOOL);
+
+static BOOL haoge_springtwelve_appcleaner_diagnosticsAllowed;
+void haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagnostic code) {
+    // Fixed counters only: no bundle IDs, contact names, paths, images or raw exceptions.
+    // Hooks update memory; serialization/writes happen on a serial background queue,
+    // at most once per two seconds of event activity, never a recurring timer.
+    if (!NSThread.isMainThread || !haoge_springtwelve_appcleaner_diagnosticsAllowed ||
+        code >= HaogeSpringTwelveAppCleanerDiagCount) return;
+    static unsigned long long counts[HaogeSpringTwelveAppCleanerDiagCount];
+    if (counts[code] < 0xffffffffULL) counts[code]++;
+    static BOOL pending;
+    if (pending) return;
+    pending = YES;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2000000000LL), dispatch_get_main_queue(), ^{
+        pending = NO;
+        if (!haoge_springtwelve_appcleaner_diagnosticsAllowed) return;
+        @try {
+            NSArray<NSString *> *names = @[@"enabled_request", @"card_layout", @"controller_layout",
+                @"will_appear", @"did_appear", @"will_disappear", @"missing_lifecycle_hook", @"not_appeared",
+                @"scroll_busy", @"other_gesture_busy", @"layer_unstable", @"occluded_or_clipped",
+                @"no_safe_front_card", @"safe_front_card", @"pan_rejected", @"button_visible"];
+            NSMutableDictionary *values = [NSMutableDictionary dictionary];
+            for (NSUInteger i = 0; i < names.count; i++) values[names[i]] = @(counts[i]);
+            NSDictionary *snapshot = @{@"schema":@1, @"candidate":@"fix90-local", @"counters":values,
+                @"hooks":@{@"card_layout":@(haoge_springtwelve_appcleaner_originalCardLayout != NULL),
+                    @"set_layout":@(haoge_springtwelve_appcleaner_originalSetLayout != NULL),
+                    @"controller_layout":@(haoge_springtwelve_appcleaner_originalControllerLayout != NULL),
+                    @"will_appear":@(haoge_springtwelve_appcleaner_originalWillAppear != NULL),
+                    @"did_appear":@(haoge_springtwelve_appcleaner_originalDidAppear != NULL),
+                    @"will_disappear":@(haoge_springtwelve_appcleaner_originalDisappear != NULL)}};
+            NSString *preferences = haoge_springtwelve_preferencesPath();
+            if (!preferences.isAbsolutePath) return;
+            NSString *path = [[preferences stringByDeletingLastPathComponent]
+                stringByAppendingPathComponent:@"com.haoge.springtwelve.appcleaner-diagnostics.plist"];
+            static dispatch_queue_t writer;
+            static dispatch_once_t once;
+            dispatch_once(&once, ^{ writer = dispatch_queue_create("com.haoge.springtwelve.appcleaner.diagnostics", DISPATCH_QUEUE_SERIAL); });
+            dispatch_async(writer, ^{
+                @try {
+                    NSData *data = [NSPropertyListSerialization dataWithPropertyList:snapshot
+                        format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL];
+                    if (data) [data writeToFile:path options:NSDataWritingAtomic error:NULL];
+                } @catch (__unused NSException *exception) { }
+            });
+        } @catch (__unused NSException *exception) { }
+    });
+}
 
 static BOOL haoge_springtwelve_appcleaner_process(void) {
     return [NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"] &&
@@ -139,6 +187,7 @@ void haoge_springtwelve_appcleaner_clean(id owner) {
 
 void haoge_springtwelve_appcleaner_trackCard(UIView *view) {
     if (!haoge_springtwelve_appcleaner_active() || ![view isKindOfClass:UIView.class]) return;
+    haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagCardLayout);
     HaogeSpringTwelveAppCleanerCard *state = objc_getAssociatedObject(view, &haoge_springtwelve_appcleaner_cardKey);
     if (!state) {
         state = [[HaogeSpringTwelveAppCleanerCard alloc] init];
@@ -162,13 +211,20 @@ static HaogeSpringTwelveAppCleanerController *haoge_springtwelve_appcleaner_cont
     return state;
 }
 BOOL haoge_springtwelve_appcleaner_lifecycleAllows(UIViewController *controller) {
-    if (!NSThread.isMainThread || !haoge_springtwelve_appcleaner_originalDisappear ||
-        !haoge_springtwelve_appcleaner_originalWillAppear || !haoge_springtwelve_appcleaner_originalDidAppear) return NO;
+    if (!NSThread.isMainThread) return NO;
+    if (!haoge_springtwelve_appcleaner_originalDisappear || !haoge_springtwelve_appcleaner_originalWillAppear ||
+        !haoge_springtwelve_appcleaner_originalDidAppear) {
+        haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagMissingLifecycle);
+        return NO;
+    }
     HaogeSpringTwelveAppCleanerController *state = objc_getAssociatedObject(controller, &haoge_springtwelve_appcleaner_controllerKey);
-    return state && !state->haoge_springtwelve_appcleaner_exiting;
+    BOOL allowed = state && !state->haoge_springtwelve_appcleaner_exiting;
+    if (!allowed) haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagNotAppeared);
+    return allowed;
 }
 void haoge_springtwelve_appcleaner_trackController(UIViewController *controller) {
     if (!haoge_springtwelve_appcleaner_active()) return;
+    haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagControllerLayout);
     HaogeSpringTwelveAppCleanerController *state = haoge_springtwelve_appcleaner_controllerState(controller);
     [state haoge_springtwelve_appcleaner_refresh];
 }
@@ -185,6 +241,26 @@ void haoge_springtwelve_appcleaner_refreshTracked(void) {
         @try { [state haoge_springtwelve_appcleaner_refresh]; }
         @catch (__unused NSException *exception) { [state haoge_springtwelve_appcleaner_hide]; }
     }
+}
+// Bounded settle refresh only from enable/didAppear events, never from our own
+// layout writes. No display-link/timer and no implicit lifecycle unlocking.
+static NSUInteger haoge_springtwelve_appcleaner_settleToken;
+static void haoge_springtwelve_appcleaner_settleStep(NSUInteger token, NSUInteger epoch, unsigned remaining) {
+    if (!haoge_springtwelve_appcleaner_policySettleCurrent(haoge_springtwelve_appcleaner_active(),
+            epoch, haoge_springtwelve_appcleaner_generation(), remaining)) return;
+    int64_t delay = (int64_t)(5 - remaining) * 80000000;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delay), dispatch_get_main_queue(), ^{
+        if (token != haoge_springtwelve_appcleaner_settleToken ||
+            !haoge_springtwelve_appcleaner_policySettleCurrent(haoge_springtwelve_appcleaner_active(),
+                epoch, haoge_springtwelve_appcleaner_generation(), remaining)) return;
+        haoge_springtwelve_appcleaner_refreshTracked(); // Cards AND controller after animations settle.
+        haoge_springtwelve_appcleaner_settleStep(token, epoch, remaining - 1);
+    });
+}
+static void haoge_springtwelve_appcleaner_scheduleSettle(void) {
+    if (!NSThread.isMainThread || !haoge_springtwelve_appcleaner_active()) return;
+    haoge_springtwelve_appcleaner_settleStep(++haoge_springtwelve_appcleaner_settleToken,
+        haoge_springtwelve_appcleaner_generation(), 4);
 }
 static void haoge_springtwelve_appcleaner_cardLayout(id self, SEL cmd) {
     haoge_springtwelve_appcleaner_originalCardLayout(self, cmd);
@@ -206,6 +282,9 @@ static void haoge_springtwelve_appcleaner_controllerLayout(id self, SEL cmd) {
 }
 static void haoge_springtwelve_appcleaner_lifecycle(id self, BOOL willAppear, BOOL willDisappear, BOOL didAppear) {
     if (!NSThread.isMainThread) return;
+    if (willAppear) haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagWillAppear);
+    if (willDisappear) haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagWillDisappear);
+    if (didAppear) haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagDidAppear);
     @try {
         HaogeSpringTwelveAppCleanerController *state = haoge_springtwelve_appcleaner_controllerState(self);
         if (!state) return;
@@ -214,7 +293,10 @@ static void haoge_springtwelve_appcleaner_lifecycle(id self, BOOL willAppear, BO
         if (willAppear || willDisappear) {
             haoge_springtwelve_appcleaner_epochInvalidate(&haoge_springtwelve_appcleaner_epoch);
             [state haoge_springtwelve_appcleaner_hide];
-        } else if (haoge_springtwelve_appcleaner_active()) [state haoge_springtwelve_appcleaner_refresh];
+        } else if (haoge_springtwelve_appcleaner_active()) {
+            haoge_springtwelve_appcleaner_refreshTracked();
+            haoge_springtwelve_appcleaner_scheduleSettle();
+        }
     } @catch (__unused NSException *exception) { }
 }
 static void haoge_springtwelve_appcleaner_disappear(id self, SEL cmd, BOOL animated) {
@@ -271,12 +353,15 @@ static void haoge_springtwelve_appcleaner_request(BOOL ready) {
         if (!haoge_springtwelve_appcleaner_process()) return;
         if (ready) haoge_springtwelve_appcleaner_ready = YES;
         BOOL enabled = haoge_springtwelve_appcleaner_active();
+        haoge_springtwelve_appcleaner_diagnosticsAllowed = enabled;
         if (enabled) {
+            haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagEnabled);
             if (!haoge_springtwelve_appcleaner_cards) haoge_springtwelve_appcleaner_cards = [NSHashTable weakObjectsHashTable];
             if (!haoge_springtwelve_appcleaner_controllers) haoge_springtwelve_appcleaner_controllers = [NSHashTable weakObjectsHashTable];
             haoge_springtwelve_appcleaner_install();
         }
         haoge_springtwelve_appcleaner_refreshTracked();
+        if (enabled) haoge_springtwelve_appcleaner_scheduleSettle();
     });
 }
 void haoge_springtwelve_appcleaner_bootstrap(void) {

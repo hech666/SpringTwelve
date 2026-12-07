@@ -9,12 +9,18 @@ static BOOL haoge_springtwelve_appcleaner_finiteRect(CGRect rect) {
 static BOOL haoge_springtwelve_appcleaner_nodeIdle(UIView *view, UIGestureRecognizer *allowed) {
     if ([view isKindOfClass:UIScrollView.class]) {
         UIScrollView *scroll = (UIScrollView *)view;
-        if (scroll.dragging || scroll.decelerating || scroll.tracking || scroll.zooming || scroll.zoomBouncing) return NO;
+        if (scroll.dragging || scroll.decelerating || scroll.tracking || scroll.zooming || scroll.zoomBouncing) {
+            haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagScrollBusy);
+            return NO;
+        }
     }
     for (UIGestureRecognizer *gesture in view.gestureRecognizers) {
         if (![gesture isKindOfClass:UIGestureRecognizer.class]) return NO;
         if (gesture != allowed && (gesture.state == UIGestureRecognizerStateBegan ||
-                                  gesture.state == UIGestureRecognizerStateChanged)) return NO;
+                                  gesture.state == UIGestureRecognizerStateChanged)) {
+            haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagGestureBusy);
+            return NO;
+        }
     }
     return YES;
 }
@@ -58,8 +64,11 @@ BOOL haoge_springtwelve_appcleaner_cardSafe(UIView *view, UIGestureRecognizer *a
         NSUInteger depth = 0;
         while (ancestor) {
             if (++depth > 64 || ancestor.hidden || ancestor.alpha < 0.95 ||
-                !haoge_springtwelve_appcleaner_nodeIdle(ancestor, allowed) ||
-                !haoge_springtwelve_appcleaner_layerStable(ancestor)) return NO;
+                !haoge_springtwelve_appcleaner_nodeIdle(ancestor, allowed)) return NO;
+            if (!haoge_springtwelve_appcleaner_layerStable(ancestor)) {
+                haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagLayerUnstable);
+                return NO;
+            }
             if (ancestor.clipsToBounds) {
                 CGRect clip = [ancestor convertRect:ancestor.bounds toView:window];
                 if (!haoge_springtwelve_appcleaner_finiteRect(clip)) return NO;
@@ -78,8 +87,10 @@ BOOL haoge_springtwelve_appcleaner_cardSafe(UIView *view, UIGestureRecognizer *a
         if (!haoge_springtwelve_appcleaner_finiteRect(visible)) return NO;
         UIView *hit = [window hitTest:CGPointMake(CGRectGetMidX(visible), CGRectGetMidY(visible)) withEvent:nil];
         BOOL hitVisible = hit == view || [hit isDescendantOfView:view];
-        return haoge_springtwelve_appcleaner_policyInteraction(YES, hitVisible, YES, YES, NO, NO, NO,
+        BOOL safe = haoge_springtwelve_appcleaner_policyInteraction(YES, hitVisible, YES, YES, NO, NO, NO,
             original.size.width * original.size.height, visible.size.width * visible.size.height);
+        if (!safe) haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagOccluded);
+        return safe;
     } @catch (__unused NSException *exception) { return NO; }
 }
 BOOL haoge_springtwelve_appcleaner_ownerSafe(UIViewController *owner) {
@@ -108,13 +119,18 @@ BOOL haoge_springtwelve_appcleaner_ownerSafe(UIViewController *owner) {
             if (card.window != window || card.hidden || card.alpha < 0.95) continue;
             CGRect frame = [card convertRect:card.bounds toView:window];
             if (!haoge_springtwelve_appcleaner_finiteRect(frame)) return NO;
-            CGFloat ratio = frame.size.width / width, y = CGRectGetMidY(frame);
-            if (ratio > 0.73) return NO;
-            if (ratio >= 0.4 && y > height * 0.35 && y < height * 0.65) {
-                if (!haoge_springtwelve_appcleaner_cardSafe(card, nil)) return NO;
-                centered = YES;
-            }
+            CGFloat ratio = frame.size.width / width;
+            if (ratio > 0.73) return NO; // Still reject expanded/fullscreen transitions.
+            BOOL overview = haoge_springtwelve_appcleaner_policyOverviewCard(width, height,
+                frame.origin.x, frame.origin.y, frame.size.width, frame.size.height);
+            // A neighbour may be clipped or hit-test to the foreground card. Do not
+            // require EVERY overlapping card to be unoccluded. One independently
+            // safe foreground card is required; global scroll/transition checks above remain.
+            BOOL safe = overview && haoge_springtwelve_appcleaner_cardSafe(card, nil);
+            centered = haoge_springtwelve_appcleaner_policyAccumulateFront(centered, overview, safe);
         }
+        haoge_springtwelve_appcleaner_note(centered ? HaogeSpringTwelveAppCleanerDiagFrontSafe :
+            HaogeSpringTwelveAppCleanerDiagNoFront);
         return centered;
     } @catch (__unused NSException *exception) { return NO; }
 }

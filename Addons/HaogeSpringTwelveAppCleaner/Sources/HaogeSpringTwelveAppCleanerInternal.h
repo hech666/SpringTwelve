@@ -4,6 +4,19 @@
 #import "HaogeSpringTwelveAppCleanerPolicy.h"
 @class CAEmitterLayer;
 
+typedef NS_ENUM(NSUInteger, HaogeSpringTwelveAppCleanerDiagnostic) {
+    HaogeSpringTwelveAppCleanerDiagEnabled, HaogeSpringTwelveAppCleanerDiagCardLayout,
+    HaogeSpringTwelveAppCleanerDiagControllerLayout, HaogeSpringTwelveAppCleanerDiagWillAppear,
+    HaogeSpringTwelveAppCleanerDiagDidAppear, HaogeSpringTwelveAppCleanerDiagWillDisappear,
+    HaogeSpringTwelveAppCleanerDiagMissingLifecycle, HaogeSpringTwelveAppCleanerDiagNotAppeared,
+    HaogeSpringTwelveAppCleanerDiagScrollBusy, HaogeSpringTwelveAppCleanerDiagGestureBusy,
+    HaogeSpringTwelveAppCleanerDiagLayerUnstable, HaogeSpringTwelveAppCleanerDiagOccluded,
+    HaogeSpringTwelveAppCleanerDiagNoFront, HaogeSpringTwelveAppCleanerDiagFrontSafe,
+    HaogeSpringTwelveAppCleanerDiagPanRejected, HaogeSpringTwelveAppCleanerDiagButtonVisible,
+    HaogeSpringTwelveAppCleanerDiagCount
+};
+void haoge_springtwelve_appcleaner_note(HaogeSpringTwelveAppCleanerDiagnostic code);
+
 FOUNDATION_EXPORT NSString *const haoge_springtwelve_appcleaner_stateChanged;
 BOOL haoge_springtwelve_appcleaner_validIdentifier(id value);
 BOOL haoge_springtwelve_appcleaner_active(void); // main thread only; checks live host snapshot
