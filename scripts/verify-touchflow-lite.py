@@ -46,7 +46,8 @@ assert re.findall(r'^TWEAK_NAME\s*=\s*(.+)',main,re.M)==['HaogeSpringTwelve']
 assert 'SUBPROJECTS += HaogeSpringTwelvePrefs PowerHelper HaogeRealtimeHelper HaogeWeChatDirect' in main
 entry=(R/'Hooks/HaogeSpringTwelveMain.xm').read_text()
 assert '#import "HaogeSpringTwelveTouchFlowAddon.h"' in entry
-assert 'if ([process isEqualToString:@"SpringBoard"])\n            haoge_springtwelve_touchflow_bootstrap();' in entry
+assert '#import "HaogeSpringTwelveGlassAlertsAddon.h"' in entry
+assert 'if ([process isEqualToString:@"SpringBoard"]) {\n            haoge_springtwelve_touchflow_bootstrap();\n            haoge_springtwelve_glassalerts_bootstrap();\n        }' in entry
 bootstrap=(A/'Hooks/HaogeSpringTwelveTouchFlowBootstrap.m').read_text()
 assert all(s in bootstrap for s in ('com.apple.springboard','processName','dispatch_get_main_queue','dispatch_once','installHooks'))
 assert not re.search(r'__attribute__\s*\(\(\s*constructor|^\s*%ctor',bootstrap,re.M)
