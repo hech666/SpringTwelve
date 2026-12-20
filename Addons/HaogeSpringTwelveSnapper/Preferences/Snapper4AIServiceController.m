@@ -99,6 +99,14 @@
                 }
                 return;
             }
+            NSInteger statusCode = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+            if (statusCode < 200 || statusCode >= 300) {
+                if (completion != nil) {
+                    NSError *statusError = [NSError errorWithDomain:@"Snapper4Prefs" code:statusCode userInfo:@{ NSLocalizedDescriptionKey: [NSString stringWithFormat:@"模型列表请求失败（HTTP %ld）", (long)statusCode] }];
+                    completion(nil, statusError);
+                }
+                return;
+            }
             NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
             NSMutableArray<NSString *> *models = [NSMutableArray array];
             NSArray *entries = json[@"data"];
@@ -144,6 +152,7 @@
     for (NSUInteger index = 0; index < count; index++) {
         NSString *model = models[index];
         [alert addAction:[UIAlertAction actionWithTitle:model style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            (void)action;
             [self writeAIValue:model forKey:key];
             [self updateOCRModelFooter];
             [self reloadSpecifiers];
