@@ -25,5 +25,5 @@ if (resources/'diyicon').exists(): fail('custom icon themes packaged')
 for asset in ('huyi@3x.png','long@3x.png','ocr@3x.png','tag@3x.png','url@3x.png'):
     if not (resources/asset).is_file(): fail('default icon missing '+asset)
 make=(root/'Makefile').read_text()
-if 'HaogeSpringTwelveSnapper_FILES' not in make or 'TWEAK_NAME = HaogeSpringTwelve HaogeSpringTwelveSnapper' not in make: fail('runtime target not wired')
+if 'HaogeSpringTwelveSnapper_FILES' not in make or 'TWEAK_NAME = HaogeSpringTwelve\nTWEAK_NAME += HaogeSpringTwelveSnapper' not in make: fail('runtime target not wired')
 print('PASS: 89 root entry; page settings; both AI tools; OCR; no regular/Sileo translation; no custom icon selector/themes; default icons present; runtime target wired')

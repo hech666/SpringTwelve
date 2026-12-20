@@ -4,7 +4,8 @@ INSTALL_TARGET_PROCESSES = SpringBoard MobilePhone
 
 include $(THEOS)/makefiles/common.mk
 
-TWEAK_NAME = HaogeSpringTwelve HaogeSpringTwelveSnapper
+TWEAK_NAME = HaogeSpringTwelve
+TWEAK_NAME += HaogeSpringTwelveSnapper
 # Main injection remains unchanged; the WeChat-only probe is an isolated subproject.
 HaogeSpringTwelve_FILES = $(wildcard Hooks/*.xm Sources/*.m Sources/*.mm)
 HaogeSpringTwelve_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR)/Sources -g0 -flto
