@@ -8,6 +8,7 @@ TWEAK_NAME = HaogeSpringTwelve
 # Main injection remains unchanged; the WeChat-only probe is an isolated subproject.
 HaogeSpringTwelve_FILES = $(wildcard Hooks/*.xm Sources/*.m Sources/*.mm) $(wildcard Addons/HaogeSpringTwelveSnapper/Sources/*.m)
 HaogeSpringTwelve_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR)/Sources -I$(THEOS_PROJECT_DIR)/Addons/HaogeSpringTwelveSnapper/Sources -g0 -flto
+$(foreach source,$(wildcard Addons/HaogeSpringTwelveSnapper/Sources/*.m),$(eval $(source)_CFLAGS += -Wno-error=deprecated-declarations))
 HaogeSpringTwelve_LDFLAGS = -flto -Wl,-dead_strip
 # Preserve the standalone recorder's visible compatibility warnings, scoped to imported files.
 Hooks/HaogeCallRecording.xm_CFLAGS += -Wall -Wextra -Wno-error=deprecated-declarations -Wno-error=unused-parameter
