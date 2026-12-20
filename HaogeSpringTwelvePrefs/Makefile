@@ -23,4 +23,10 @@ HaogeSpringTwelvePrefs_FILES += $(wildcard ../Addons/HaogeSpringTwelveSnapper/Pr
 HaogeSpringTwelvePrefs_CFLAGS += -I../Addons/HaogeSpringTwelveSnapper/Preferences
 $(foreach source,$(wildcard ../Addons/HaogeSpringTwelveSnapper/Preferences/*.m),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra))
 
+
+# Kayoko settings run inside the existing Settings Collection preference bundle.
+HaogeSpringTwelvePrefs_FILES += ../Addons/HaogeSpringTwelveKayoko/Preferences/HaogeSpringTwelveKayokoPrefsController.m
+HaogeSpringTwelvePrefs_CFLAGS += -I../Addons/HaogeSpringTwelveKayoko/Preferences
+$(eval ../Addons/HaogeSpringTwelveKayoko/Preferences/HaogeSpringTwelveKayokoPrefsController.m_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra)
+
 include $(THEOS_MAKE_PATH)/bundle.mk

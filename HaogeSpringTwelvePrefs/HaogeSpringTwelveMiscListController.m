@@ -3,6 +3,7 @@
 #import "HaogeSpringTwelvePaths.h"
 #import "HaogeSpringTwelveTouchFlowStorage.h"
 #import <Preferences/PSSpecifier.h>
+#import <CoreFoundation/CoreFoundation.h>
 #import <UIKit/UIKit.h>
 #import <spawn.h>
 #import <sys/stat.h>
@@ -56,8 +57,15 @@ static int haoge_springtwelve_restartMotionXServices(void) {
 }
 
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
-    if ([[specifier propertyForKey:@"defaults"] isEqual:HaogeSpringTwelveTouchFlowPreferencesDomain] &&
-        [[specifier propertyForKey:@"key"] isEqual:@"enabled"]) {
+    NSString *domain = [specifier propertyForKey:@"defaults"];
+    NSString *preferenceKey = [specifier propertyForKey:@"key"];
+    if ([domain isEqual:@"codes.aurora.kayoko.preferences"] && [preferenceKey isEqual:@"Enabled"]) {
+        NSUserDefaults *kayoko = [[NSUserDefaults alloc] initWithSuiteName:domain];
+        id value = [kayoko objectForKey:preferenceKey];
+        return [value respondsToSelector:@selector(boolValue)] ? @([value boolValue]) : @NO;
+    }
+    if ([domain isEqual:HaogeSpringTwelveTouchFlowPreferencesDomain] &&
+        [preferenceKey isEqual:@"enabled"]) {
         id value=haoge_springtwelve_touchflow_readPreferences()[@"enabled"];
         return @([value isKindOfClass:NSNumber.class]&&[value boolValue]);
     }
@@ -66,7 +74,17 @@ static int haoge_springtwelve_restartMotionXServices(void) {
 
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
-    if ([[specifier propertyForKey:@"defaults"] isEqual:HaogeSpringTwelveTouchFlowPreferencesDomain] &&
+    NSString *domain = [specifier propertyForKey:@"defaults"];
+    if ([domain isEqual:@"codes.aurora.kayoko.preferences"] && [key isEqual:@"Enabled"]) {
+        NSUserDefaults *kayoko = [[NSUserDefaults alloc] initWithSuiteName:domain];
+        [kayoko setBool:[value boolValue] forKey:key];
+        [kayoko synchronize];
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+            CFSTR("codes.aurora.kayoko.preferences.reload"), NULL, NULL, true);
+        [self reloadSpecifier:specifier];
+        return;
+    }
+    if ([domain isEqual:HaogeSpringTwelveTouchFlowPreferencesDomain] &&
         [key isEqual:@"enabled"]) {
         NSError *error=nil;
         if (!haoge_springtwelve_touchflow_writePreference(@"enabled",value,&error)) {
