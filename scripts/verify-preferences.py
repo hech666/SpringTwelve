@@ -7,11 +7,12 @@ resources = Path(sys.argv[1]) if len(sys.argv) > 1 else project/'HaogeSpringTwel
 contract = json.loads((project/'scripts/preferences-contract.json').read_text())
 root = plistlib.loads((resources/'HaogeSpringTwelveRoot.plist').read_bytes())
 pages = [('Phone','电话设置'),('DisableHide','禁用和隐藏'),('General','常规设置'),('Misc','杂七杂八')]
-assert len(root['items']) == 4
+assert len(root['items']) == 5
+# Existing Settings Collection pages are preserved; the imported page is added before Misc.
 # The original 39 primary-domain keys remain unchanged; TouchFlow is separate.
 seen = {}
 touchflow_items = []
-for link,(name,title) in zip(root['items'], pages):
+for link,(name,title) in zip(root['items'][:3], pages[:3]):
     cls = 'HaogeSpringTwelve'+name+'ListController'
     assert link == {'cell':'PSLinkCell','label':title,'detail':cls}, link
     resource = 'HaogeSpringTwelve'+name
@@ -29,6 +30,25 @@ for link,(name,title) in zip(root['items'], pages):
     controller = (project/'HaogeSpringTwelvePrefs'/(cls+'.m')).read_text()
     assert '@interface '+cls+' : HaogeSpringTwelveRootListController' in controller
     assert '@"'+resource+'"' in controller
+# The screenshot page belongs to the existing preference bundle.
+assert root['items'][3] == {'cell':'PSLinkCell','label':'区域截图','detail':'Snapper4RootListController'}
+link = root['items'][4]
+assert link == {'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
+name, title = 'Misc', '杂七杂八'
+cls = 'HaogeSpringTwelveMiscListController'; resource='HaogeSpringTwelveMisc'
+page = plistlib.loads((resources/(resource+'.plist')).read_bytes())
+assert page['title'] == title
+values=[d for d in page['items'] if 'key' in d]
+assert values
+for item in values:
+    if item.get('defaults') == 'com.haoge.springtwelve.touchflow':
+        assert item == {'cell':'PSSwitchCell', 'label':'启用右侧上滑手势', 'key':'enabled', 'defaults':'com.haoge.springtwelve.touchflow', 'default':False}
+        touchflow_items.append(item); continue
+    key=item['key']; assert key not in seen, ('Duplicate key',key)
+    seen[key]={k:item[k] for k in ['cell','defaults','default','PostNotification','min','max','step'] if k in item}
+controller=(project/'HaogeSpringTwelvePrefs'/(cls+'.m')).read_text()
+assert '@interface '+cls+' : HaogeSpringTwelveRootListController' in controller
+assert '@"'+resource+'"' in controller
 assert seen == contract, ('Lost/added/changed keys', set(contract)-set(seen),set(seen)-set(contract))
 for path in resources.glob('*.plist'):
     plistlib.loads(path.read_bytes())

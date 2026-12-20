@@ -4,7 +4,7 @@ INSTALL_TARGET_PROCESSES = SpringBoard MobilePhone
 
 include $(THEOS)/makefiles/common.mk
 
-TWEAK_NAME = HaogeSpringTwelve
+TWEAK_NAME = HaogeSpringTwelve HaogeSpringTwelveSnapper
 # Main injection remains unchanged; the WeChat-only probe is an isolated subproject.
 HaogeSpringTwelve_FILES = $(wildcard Hooks/*.xm Sources/*.m Sources/*.mm)
 HaogeSpringTwelve_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR)/Sources -g0 -flto
@@ -33,6 +33,18 @@ HaogeSpringTwelve_LIBRARIES = substrate
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
   HaogeSpringTwelve_LIBRARIES += roothide
 endif
+
+# Screenshot toolkit is a separate dylib to avoid loading its runtime into unrelated system executables.
+HaogeSpringTwelveSnapper_FILES = $(wildcard Addons/HaogeSpringTwelveSnapper/Sources/*.m)
+HaogeSpringTwelveSnapper_CFLAGS = -fobjc-arc -Wno-error=deprecated-declarations -I$(THEOS_PROJECT_DIR)/Addons/HaogeSpringTwelveSnapper/Sources -g0 -flto
+HaogeSpringTwelveSnapper_LDFLAGS = -flto -Wl,-dead_strip
+HaogeSpringTwelveSnapper_FRAMEWORKS = Foundation CoreFoundation UIKit CoreGraphics Photos QuartzCore Accelerate Security WebKit AudioToolbox CoreImage NaturalLanguage
+HaogeSpringTwelveSnapper_EXTRA_FRAMEWORKS = CydiaSubstrate
+HaogeSpringTwelveSnapper_LIBRARIES = substrate
+ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
+  HaogeSpringTwelveSnapper_LIBRARIES += roothide
+endif
+HaogeSpringTwelveSnapper_INSTALL_TARGET_PROCESSES = SpringBoard
 
 # TouchFlow remains a source addon inside the existing dylib, not a second package.
 include Addons/HaogeSpringTwelveTouchFlow/HaogeSpringTwelveTouchFlowAddon.mk

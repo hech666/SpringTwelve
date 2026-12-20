@@ -34,6 +34,14 @@
 			<key>cell</key>
 			<string>PSLinkCell</string>
 			<key>label</key>
+			<string>区域截图</string>
+			<key>detail</key>
+			<string>Snapper4RootListController</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>label</key>
 			<string>杂七杂八</string>
 			<key>detail</key>
 			<string>HaogeSpringTwelveMiscListController</string>

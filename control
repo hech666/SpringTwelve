@@ -7,5 +7,5 @@ Maintainer: Haoge
 Author: Haoge
 Section: Haoge-Tweaks
 Depends: mobilesubstrate, preferenceloader
-Conflicts: com.axs.springtwelve, com.axs.callrecorder
+Conflicts: com.axs.springtwelve, com.axs.callrecorder, com.iosdump.qyjt, com.axs.snapper4, com.jontelang.snapper3, com.susudear.stayshot, com.axs.snapper3tag, com.iosdump.shellx
 Replaces: com.axs.springtwelve, com.axs.callrecorder

@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>footerText</key>
+			<string>AI互译和AI问答会把当前区域截图上传到你填写的 API Base URL。请勿上传敏感内容；API Key 保存在本机偏好设置中。</string>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>AI互译与问答</string>
+		</dict>
+		<dict>
+			<key>placeholder</key>
+			<string>https://dashscope.aliyuncs.com/compatible-mode/v1</string>
+			<key>defaults</key>
+			<string>com.axs.snapper4.prefs</string>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>label</key>
+			<string>API Base URL</string>
+			<key>key</key>
+			<string>AIBaseURL</string>
+			<key>PostNotification</key>
+			<string>com.axs.snapper4.prefs/saved</string>
+			<key>default</key>
+			<string>https://dashscope.aliyuncs.com/compatible-mode/v1</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSecureEditTextCell</string>
+			<key>label</key>
+			<string>API Key</string>
+			<key>defaults</key>
+			<string>com.axs.snapper4.prefs</string>
+			<key>key</key>
+			<string>AIAPIKey</string>
+			<key>placeholder</key>
+			<string>粘贴 AI API Key</string>
+			<key>PostNotification</key>
+			<string>com.axs.snapper4.prefs/saved</string>
+		</dict>
+		<dict>
+			<key>placeholder</key>
+			<string>请从获取模式列表中选择可用的模型，如：qwen3.7-flash-2026-07-15</string>
+			<key>defaults</key>
+			<string>com.axs.snapper4.prefs</string>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>label</key>
+			<string>模型名称</string>
+			<key>key</key>
+			<string>AIModel</string>
+			<key>PostNotification</key>
+			<string>com.axs.snapper4.prefs/saved</string>
+			<key>default</key>
+			<string>qwen3.7-flash-2026-07-15</string>
+		</dict>
+		<dict>
+			<key>label</key>
+			<string>获取模型列表（需先填 Base URL + Key）</string>
+			<key>action</key>
+			<string>fetchAIModels</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+		</dict>
+		<dict>
+			<key>label</key>
+			<string>编辑 AI 互译提示词</string>
+			<key>action</key>
+			<string>editAITool1Prompt</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+		</dict>
+		<dict>
+			<key>label</key>
+			<string>编辑 AI 问答提示词</string>
+			<key>action</key>
+			<string>editAITool2Prompt</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>启用AI对话模式</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.axs.snapper4.prefs</string>
+			<key>key</key>
+			<string>AIDialogMode</string>
+			<key>PostNotification</key>
+			<string>com.axs.snapper4.prefs/saved</string>
+		</dict>
+		<dict>
+			<key>label</key>
+			<string>打开阿里云百炼（DashScope）页面</string>
+			<key>action</key>
+			<string>openAIHelp</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+		</dict>
+		<dict>
+			<key>footerText</key>
+			<string>默认使用 PP-OCRv6 云服务（需填写下方 API Token）。也可将「OCR 模型」选择为「AI 视觉模型」，此时改用上方「AI互译与问答」中配置的 Base URL / API Key 与视觉模型（如 qwen-vl-max），无需 PaddleOCR Token。</string>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>文字识别 (OCR)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSecureEditTextCell</string>
+			<key>label</key>
+			<string>API Token</string>
+			<key>defaults</key>
+			<string>com.axs.snapper4.prefs</string>
+			<key>key</key>
+			<string>OCRToken</string>
+			<key>placeholder</key>
+			<string>粘贴 PaddleOCR API Token</string>
+			<key>PostNotification</key>
+			<string>com.axs.snapper4.prefs/saved</string>
+		</dict>
+		<dict>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validTitles</key>
+			<array>
+				<string>PP-OCRv6</string>
+				<string>PaddleOCR-VL-1.6</string>
+				<string>AI 视觉模型（使用上方阿里云配置）</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>PP-OCRv6</string>
+				<string>PaddleOCR-VL-1.6</string>
+				<string>__ai__</string>
+			</array>
+			<key>defaults</key>
+			<string>com.axs.snapper4.prefs</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>OCR 模型</string>
+			<key>key</key>
+			<string>OCRModel</string>
+			<key>PostNotification</key>
+			<string>com.axs.snapper4.prefs/saved</string>
+			<key>default</key>
+			<string>PP-OCRv6</string>
+		</dict>
+		<dict>
+			<key>label</key>
+			<string>选择 OCR 的 AI 模型（需先填上方 AI Base URL + Key）</string>
+			<key>action</key>
+			<string>fetchOCRAIModels</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+		</dict>
+		<dict>
+			<key>label</key>
+			<string>编辑 OCR 提示词</string>
+			<key>action</key>
+			<string>editOCRPrompt</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+		</dict>
+		<dict>
+			<key>label</key>
+			<string>打开 PaddleOCR API 页面</string>
+			<key>action</key>
+			<string>openTokenHelp</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+		</dict>
+	</array>
+	<key>title</key>
+	<string>AI服务</string>
+</dict>
+</plist>

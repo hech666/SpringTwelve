@@ -18,4 +18,9 @@ HaogeSpringTwelvePrefs_FILES += $(HaogeSpringTwelveTouchFlow_PREFERENCES_FILES)
 HaogeSpringTwelvePrefs_CFLAGS += $(HaogeSpringTwelveTouchFlow_INCLUDE_FLAGS)
 $(foreach source,$(HaogeSpringTwelveTouchFlow_PREFERENCES_FILES),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra))
 
+# Area-screenshot preference controllers live in the Settings Collection bundle.
+HaogeSpringTwelvePrefs_FILES += $(wildcard ../Addons/HaogeSpringTwelveSnapper/Preferences/*.m)
+HaogeSpringTwelvePrefs_CFLAGS += -I../Addons/HaogeSpringTwelveSnapper/Preferences
+$(foreach source,$(wildcard ../Addons/HaogeSpringTwelveSnapper/Preferences/*.m),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra))
+
 include $(THEOS_MAKE_PATH)/bundle.mk

@@ -27,9 +27,22 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     verify_macho(prefs)
 
     dylibs = list(root.rglob('*.dylib'))
-    assert len(dylibs) == 2 and {p.name for p in dylibs} == {'HaogeSpringTwelve.dylib','HaogeWeChatDirect.dylib'}
+    assert len(dylibs) == 3 and {p.name for p in dylibs} == {'HaogeSpringTwelve.dylib','HaogeWeChatDirect.dylib','HaogeSpringTwelveSnapper.dylib'}
     main_dylib = next(p for p in dylibs if p.name == 'HaogeSpringTwelve.dylib')
     probe_dylib = next(p for p in dylibs if p.name == 'HaogeWeChatDirect.dylib')
+    snapper_dylib = next(p for p in dylibs if p.name == 'HaogeSpringTwelveSnapper.dylib')
+    verify_macho(snapper_dylib)
+    for marker in (b'SSCoordinator', b'AxsAIPlugin', b'AxsOCREngine', b'AxsAnnotationViewController', b'AxsLongScreenshotCoordinator', b'AIBaseURL', b'AIAPIKey'):
+        assert marker in snapper_dylib.read_bytes(), ('Area Screenshot module missing', marker)
+    snapper_filters = list(root.rglob('HaogeSpringTwelveSnapper.plist'))
+    assert len(snapper_filters) == 1
+    assert plistlib.loads(snapper_filters[0].read_bytes()).get('Filter', {}).get('Bundles') == ['com.apple.springboard', 'com.apple.UIKit', 'com.apple.Preferences', 'org.coolstar.SileoStore']
+    resource_bundles = list(root.rglob('Snapper4Resources.bundle'))
+    assert len(resource_bundles) == 1
+    resource_bundle = resource_bundles[0]
+    assert not (resource_bundle/'diyicon').exists()
+    for asset in ('huyi@3x.png','wenda@3x.png','long@3x.png','ocr@3x.png','tag@3x.png','url@3x.png'):
+        assert (resource_bundle/asset).is_file(), ('Default screenshot icon missing', asset)
     verify_macho(probe_dylib)
     probe_filters = list(root.rglob('HaogeWeChatDirect.plist'))
     assert len(probe_filters) == 1
