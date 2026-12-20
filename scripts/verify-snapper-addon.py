@@ -21,9 +21,11 @@ alltext='\n'.join(p.read_text(errors='ignore') for p in addon.rglob('*') if p.is
 for token in ('AxsTranslatePlugin','AxsTranslateEngine','AxsSnapper4Translator','AxsSileoTranslate','AxsSileoGestureTarget','iconThemeFolder','diyicon','BaiduTranslateAppID'):
     if token in alltext: fail('removed feature reference '+token)
 resources=root/'layout/Library/Application Support/Snapper4/Snapper4Resources.bundle'
-if (resources/'diyicon').exists(): fail('custom icon themes packaged')
-for asset in ('huyi@3x.png','long@3x.png','ocr@3x.png','tag@3x.png','url@3x.png'):
-    if not (resources/asset).is_file(): fail('default icon missing '+asset)
+if resources.exists(): fail('icon resource bundle still packaged')
 make=(root/'Makefile').read_text()
-if 'HaogeSpringTwelveSnapper_FILES' not in make or 'TWEAK_NAME = HaogeSpringTwelve\nTWEAK_NAME += HaogeSpringTwelveSnapper' not in make: fail('runtime target not wired')
+if 'HaogeSpringTwelveSnapper_FILES' in make or 'TWEAK_NAME += HaogeSpringTwelveSnapper' in make: fail('separate screenshot target still wired')
+if '$(wildcard Addons/HaogeSpringTwelveSnapper/Sources/*.m)' not in make: fail('screenshot sources not merged into main target')
+provider=(addon/'Sources/SSActionProvider.m').read_text()
+if provider.count('action.image = nil;') < 3: fail('toolbar is not text-only')
+print('PASS: 89 root entry; page settings; both AI tools; OCR; no regular/Sileo translation; text-only toolbar; no icon assets; screenshot sources merged into main dylib')
 print('PASS: 89 root entry; page settings; both AI tools; OCR; no regular/Sileo translation; no custom icon selector/themes; default icons present; runtime target wired')

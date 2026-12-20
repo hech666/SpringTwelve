@@ -5,10 +5,9 @@ INSTALL_TARGET_PROCESSES = SpringBoard MobilePhone
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = HaogeSpringTwelve
-TWEAK_NAME += HaogeSpringTwelveSnapper
 # Main injection remains unchanged; the WeChat-only probe is an isolated subproject.
-HaogeSpringTwelve_FILES = $(wildcard Hooks/*.xm Sources/*.m Sources/*.mm)
-HaogeSpringTwelve_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR)/Sources -g0 -flto
+HaogeSpringTwelve_FILES = $(wildcard Hooks/*.xm Sources/*.m Sources/*.mm) $(wildcard Addons/HaogeSpringTwelveSnapper/Sources/*.m)
+HaogeSpringTwelve_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR)/Sources -I$(THEOS_PROJECT_DIR)/Addons/HaogeSpringTwelveSnapper/Sources -g0 -flto
 HaogeSpringTwelve_LDFLAGS = -flto -Wl,-dead_strip
 # Preserve the standalone recorder's visible compatibility warnings, scoped to imported files.
 Hooks/HaogeCallRecording.xm_CFLAGS += -Wall -Wextra -Wno-error=deprecated-declarations -Wno-error=unused-parameter
@@ -29,23 +28,11 @@ Sources/HaogeSpringTwelveSettingsGuards.m_CFLAGS += -fobjc-arc-exceptions -fobjc
 Sources/HaogeSpringTwelveActivation.m_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra -Werror -O$(HAOGE_SPRINGTWELVE_GUARD_OPT)
 # The battery device-info module remains inside this same injection target.
 $(foreach source,$(wildcard Sources/HaogeSpringTwelveBattery*.m),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra -Werror))
-HaogeSpringTwelve_FRAMEWORKS = UIKit QuartzCore CoreGraphics CoreFoundation Foundation AVFoundation CoreTelephony Contacts CallKit CoreMedia
+HaogeSpringTwelve_FRAMEWORKS = UIKit QuartzCore CoreGraphics CoreFoundation Foundation AVFoundation CoreTelephony Contacts CallKit CoreMedia Photos Accelerate Security WebKit AudioToolbox CoreImage NaturalLanguage
 HaogeSpringTwelve_LIBRARIES = substrate
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
   HaogeSpringTwelve_LIBRARIES += roothide
 endif
-
-# Screenshot toolkit is a separate dylib to avoid loading its runtime into unrelated system executables.
-HaogeSpringTwelveSnapper_FILES = $(wildcard Addons/HaogeSpringTwelveSnapper/Sources/*.m)
-HaogeSpringTwelveSnapper_CFLAGS = -fobjc-arc -Wno-error=deprecated-declarations -I$(THEOS_PROJECT_DIR)/Addons/HaogeSpringTwelveSnapper/Sources -g0 -flto
-HaogeSpringTwelveSnapper_LDFLAGS = -flto -Wl,-dead_strip
-HaogeSpringTwelveSnapper_FRAMEWORKS = Foundation CoreFoundation UIKit CoreGraphics Photos QuartzCore Accelerate Security WebKit AudioToolbox CoreImage NaturalLanguage
-HaogeSpringTwelveSnapper_EXTRA_FRAMEWORKS = CydiaSubstrate
-HaogeSpringTwelveSnapper_LIBRARIES = substrate
-ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
-  HaogeSpringTwelveSnapper_LIBRARIES += roothide
-endif
-HaogeSpringTwelveSnapper_INSTALL_TARGET_PROCESSES = SpringBoard
 
 # TouchFlow remains a source addon inside the existing dylib, not a second package.
 include Addons/HaogeSpringTwelveTouchFlow/HaogeSpringTwelveTouchFlowAddon.mk
