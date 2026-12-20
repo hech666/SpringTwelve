@@ -15,7 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 }
 @property (nonatomic, strong) NSString *identifier;
 @property (nonatomic, strong) NSString *title;
-@property (nonatomic, strong) UIImage *image;
+@property (nonatomic, strong, nullable) UIImage *image;
 @property (nonatomic, assign) NSInteger kind;
 @property (nonatomic, strong) id<Snapper4Plugin> plugin;
 @property (nonatomic, strong) id screenshotExtension;

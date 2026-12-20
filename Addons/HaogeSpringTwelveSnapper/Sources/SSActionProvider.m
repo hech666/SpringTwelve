@@ -65,7 +65,7 @@
     action.plugin = plugin;
     action.identifier = [plugin pluginIdentifier];
     action.title = [self toolbarTitleForPlugin:plugin];
-    [(id)action setImage:nil];
+    action.image = nil;
     action.kind = 4;
     return action;
 }
@@ -91,7 +91,7 @@
     SSAction *action = [[SSAction alloc] init];
     action.identifier = @"com.axs.snapper4.action.cancel";
     action.title = @"关闭";
-    [(id)action setImage:nil];
+    action.image = nil;
     action.kind = 5;
     return action;
 }
@@ -136,7 +136,7 @@
     SSAction *action = [[SSAction alloc] init];
     action.identifier = identifier;
     action.title = title;
-    [(id)action setImage:nil];
+    action.image = nil;
     action.kind = kind;
     return action;
 }
