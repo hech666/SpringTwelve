@@ -82,6 +82,13 @@ static int haoge_springtwelve_restartMotionXServices(void) {
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
             CFSTR("codes.aurora.kayoko.preferences.reload"), NULL, NULL, true);
         [self reloadSpecifier:specifier];
+        if ([value boolValue]) {
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Kayoko 已启用"
+                message:@"已保存设置。请注销桌面后，剪贴板面板和键盘辅助功能才会启动。"
+                preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"知道了" style:UIAlertActionStyleDefault handler:nil]];
+            [self presentViewController:alert animated:YES completion:nil];
+        }
         return;
     }
     if ([domain isEqual:HaogeSpringTwelveTouchFlowPreferencesDomain] &&

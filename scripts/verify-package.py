@@ -23,6 +23,12 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     assert len(bundles) == 1
     bundle = bundles[0]
     subprocess.run([sys.executable, str(project / 'scripts/verify-preferences.py'), str(bundle)], check=True)
+    kayoko_page = bundle / 'Kayoko.plist'
+    assert kayoko_page.is_file(), 'Kayoko preference page missing from shared bundle'
+    kayoko_items = plistlib.loads(kayoko_page.read_bytes()).get('items', [])
+    assert any(x.get('key') == 'Enabled' and x.get('defaults') == 'codes.aurora.kayoko.preferences' for x in kayoko_items)
+    assert any(x.get('key') == 'MaximumHistoryAmount' for x in kayoko_items)
+    assert any(x.get('key') == 'ActivationMethod' for x in kayoko_items)
     prefs = bundle / 'HaogeSpringTwelvePrefs'
     verify_macho(prefs)
 

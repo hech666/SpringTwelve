@@ -30,3 +30,7 @@ HaogeSpringTwelvePrefs_CFLAGS += -I../Addons/HaogeSpringTwelveKayoko/Preferences
 $(eval ../Addons/HaogeSpringTwelveKayoko/Preferences/HaogeSpringTwelveKayokoPrefsController.m_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra)
 
 include $(THEOS_MAKE_PATH)/bundle.mk
+
+# The Kayoko controller loads this plist by name from the shared prefs bundle.
+after-HaogeSpringTwelvePrefs-stage::
+	cp ../Addons/HaogeSpringTwelveKayoko/Preferences/Resources/Kayoko.plist $(THEOS_STAGING_DIR)$(HaogeSpringTwelvePrefs_INSTALL_PATH)/HaogeSpringTwelvePrefs.bundle/
