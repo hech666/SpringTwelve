@@ -368,8 +368,6 @@ static void kayoko_helper_install_activation_hooks(void) {
  * Finally it sets up the hooks.
  */
 __attribute((constructor)) static void initialize() {
-    load_preferences();
-
     if (![NSProcessInfo processInfo]) {
         return;
     }
@@ -401,6 +399,7 @@ __attribute((constructor)) static void initialize() {
         return;
     }
 
+    load_preferences();
     kayoko_helper_install_activation_hooks();
 
     Class helperWindowClass = objc_getClass("UIWindow");

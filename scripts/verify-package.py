@@ -43,31 +43,23 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
         assert marker in prefs_binary, ('Kayoko preference reader/writer missing from shared bundle', marker)
 
     dylibs = list(root.rglob('*.dylib'))
-    expected_dylibs = {'HaogeSpringTwelve.dylib', 'HaogeWeChatDirect.dylib',
-                       'KayokoCore.dylib', 'KayokoHelper.dylib'}
-    assert len(dylibs) == 4 and {p.name for p in dylibs} == expected_dylibs
+    expected_dylibs = {'HaogeSpringTwelve.dylib', 'HaogeWeChatDirect.dylib'}
+    assert len(dylibs) == 2 and {p.name for p in dylibs} == expected_dylibs
     main_dylib = next(p for p in dylibs if p.name == 'HaogeSpringTwelve.dylib')
     probe_dylib = next(p for p in dylibs if p.name == 'HaogeWeChatDirect.dylib')
-    kayoko_core = next(p for p in dylibs if p.name == 'KayokoCore.dylib')
-    kayoko_helper = next(p for p in dylibs if p.name == 'KayokoHelper.dylib')
-    verify_macho(kayoko_core)
-    verify_macho(kayoko_helper)
-    core_bytes = kayoko_core.read_bytes()
-    for marker in (b'ApelinLoaded', b'UIStatusBarWindow',
-                   b'KayokoHistoryDidChangeNotification', b'codes.aurora.kayoko.core.show'):
-        assert marker in core_bytes, ('Kayoko Core runtime missing from its dedicated dylib', marker)
-    helper_bytes = kayoko_helper.read_bytes()
-    for marker in (b'UIKeyboardAutocorrectionController', b'UISystemKeyboardDockController',
-                   b'dictationItemButtonWasPressed', b'codes.aurora.kayoko.preferences.reload'):
-        assert marker in helper_bytes, ('Kayoko Helper runtime missing from its dedicated dylib', marker)
-    core_filters = list(root.rglob('KayokoCore.plist'))
-    helper_filters = list(root.rglob('KayokoHelper.plist'))
-    assert len(core_filters) == len(helper_filters) == 1
-    assert plistlib.loads(core_filters[0].read_bytes()) == {'Filter': {'Bundles': ['com.apple.springboard']}}
-    assert plistlib.loads(helper_filters[0].read_bytes()) == {'Filter': {'Bundles': ['com.apple.UIKit']}}
     binary = main_dylib.read_bytes()
-    assert b'KayokoCoreStartup' not in binary and b'KayokoHelperStartup' not in binary
-    assert b'@loader_path/.jbroot/usr/lib/libsandy.dylib' not in binary, 'Sandy must not be a hard dependency of the collection main dylib'
+    for marker in (b'ApelinLoaded', b'UIStatusBarWindow',
+                   b'KayokoHistoryDidChangeNotification', b'codes.aurora.kayoko.core.show',
+                   b'UIKeyboardAutocorrectionController', b'UISystemKeyboardDockController',
+                   b'dictationItemButtonWasPressed', b'codes.aurora.kayoko.preferences.reload'):
+        assert marker in binary, ('Merged Kayoko runtime missing from main dylib', marker)
+    assert b'com.apple.springboard' in binary and b'SpringBoard' in binary, 'Kayoko Core process guard missing'
+    assert b'KayokoCore.dylib' not in binary and b'KayokoHelper.dylib' not in binary
+    assert not list(root.rglob('KayokoCore.dylib')) and not list(root.rglob('KayokoHelper.dylib'))
+    assert not list(root.rglob('KayokoCore.plist')) and not list(root.rglob('KayokoHelper.plist'))
+    loaded_main = set(power['macho_loaded_dylibs'](binary))
+    assert any(name.endswith('/libsandy.dylib') for name in loaded_main), 'Merged Kayoko Helper Sandy dependency missing'
+    assert b'@loader_path/.jbroot/usr/lib/libsandy.dylib' in binary
     for marker in (b'SSCoordinator', b'AxsAIPlugin', b'AxsOCREngine', b'AxsAnnotationViewController', b'AxsLongScreenshotCoordinator', b'AIBaseURL', b'AIAPIKey'):
         assert marker in binary, ('Area Screenshot module missing from main dylib', marker)
     assert not list(root.rglob('HaogeSpringTwelveSnapper.plist'))

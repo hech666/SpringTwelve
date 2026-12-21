@@ -275,6 +275,11 @@ static void load_preferences() {
  * Finally it registers the notification callbacks.
  */
 __attribute((constructor)) static void initialize() {
+    if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"] ||
+        ![NSProcessInfo.processInfo.processName isEqualToString:@"SpringBoard"]) {
+        return;
+    }
+
     os_log_t apelinLog = os_log_create("codes.aurora.kayoko", "apelin");
     os_log(apelinLog, "ApelinLoaded %{public}s", APELIN_BUILD_ID);
 

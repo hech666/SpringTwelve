@@ -7,8 +7,8 @@ include $(THEOS)/makefiles/common.mk
 TWEAK_NAME = HaogeSpringTwelve
 # Main injection remains unchanged; the WeChat-only probe is an isolated subproject.
 include Addons/HaogeSpringTwelveKayoko/HaogeSpringTwelveKayokoAddon.mk
-HaogeSpringTwelve_FILES = $(wildcard Hooks/*.xm Sources/*.m Sources/*.mm) $(wildcard Addons/HaogeSpringTwelveSnapper/Sources/*.m)
-HaogeSpringTwelve_CFLAGS = -fobjc-arc -DTHEOS_LEAN_AND_MEAN -I$(THEOS)/include -I$(THEOS_PROJECT_DIR)/Sources -I$(THEOS_PROJECT_DIR)/Addons/HaogeSpringTwelveSnapper/Sources -g0 -flto
+HaogeSpringTwelve_FILES = $(wildcard Hooks/*.xm Sources/*.m Sources/*.mm) $(wildcard Addons/HaogeSpringTwelveSnapper/Sources/*.m) $(HaogeSpringTwelveKayoko_RUNTIME_FILES)
+HaogeSpringTwelve_CFLAGS = -fobjc-arc -DTHEOS_LEAN_AND_MEAN -I$(THEOS)/include -I$(THEOS_PROJECT_DIR)/Sources -I$(THEOS_PROJECT_DIR)/Addons/HaogeSpringTwelveSnapper/Sources $(HaogeSpringTwelveKayoko_INCLUDE_FLAGS) -g0 -flto
 $(foreach source,$(wildcard Addons/HaogeSpringTwelveSnapper/Sources/*.m),$(eval $(source)_CFLAGS += -Wno-error=deprecated-declarations))
 HaogeSpringTwelve_LDFLAGS = -flto -Wl,-dead_strip
 # Preserve the standalone recorder's visible compatibility warnings, scoped to imported files.
@@ -33,7 +33,8 @@ $(foreach source,$(wildcard Sources/HaogeSpringTwelveBattery*.m),$(eval $(source
 HaogeSpringTwelve_FRAMEWORKS = UIKit QuartzCore CoreGraphics CoreFoundation Foundation AVFoundation CoreTelephony Contacts CallKit CoreMedia Photos Accelerate Security WebKit AudioToolbox CoreImage NaturalLanguage
 HaogeSpringTwelve_LIBRARIES = substrate
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
-  HaogeSpringTwelve_LIBRARIES += roothide
+  HaogeSpringTwelve_LIBRARIES += roothide sandy
+  HaogeSpringTwelve_LDFLAGS += -L$(THEOS_PROJECT_DIR)/Addons/HaogeSpringTwelveKayoko/lib
 endif
 
 # TouchFlow remains a source addon inside the existing dylib, not a second package.
@@ -44,5 +45,5 @@ $(foreach source,$(HaogeSpringTwelveTouchFlow_RUNTIME_FILES),$(eval $(source)_CF
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
-SUBPROJECTS += HaogeSpringTwelvePrefs PowerHelper HaogeRealtimeHelper HaogeWeChatDirect $(HaogeSpringTwelveKayoko_RUNTIME_SUBPROJECTS) Addons/HaogeSpringTwelveKayoko/Daemon
+SUBPROJECTS += HaogeSpringTwelvePrefs PowerHelper HaogeRealtimeHelper HaogeWeChatDirect Addons/HaogeSpringTwelveKayoko/Daemon
 include $(THEOS_MAKE_PATH)/aggregate.mk
