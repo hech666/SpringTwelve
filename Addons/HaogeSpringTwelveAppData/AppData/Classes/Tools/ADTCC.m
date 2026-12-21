@@ -31,6 +31,7 @@ NSArray<NSDictionary *> *TCCAccessCopyInformationForBundle(CFBundleRef bundle) {
 
 __attribute__((constructor))
 static void initializeFunctions() {
+    if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"]) return;
     void *handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY);
     if (handle) {
         TCCAccessResetForBundle_Ptr = dlsym(handle, "TCCAccessResetForBundle");

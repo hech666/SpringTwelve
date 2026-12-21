@@ -28,6 +28,7 @@ void SBSApplicationTerminationAssertionInvalidate(SBSApplicationTerminationAsser
 
 __attribute__((constructor))
 static void initializeFunctions() {
+    if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"]) return;
     void *handle = NULL;
     if (@available(iOS 13, *)) {
         handle = dlopen("/System/Library/PrivateFrameworks/SpringBoard.framework/SpringBoard", RTLD_LAZY);

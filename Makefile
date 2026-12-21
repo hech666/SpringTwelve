@@ -7,7 +7,6 @@ include $(THEOS)/makefiles/common.mk
 TWEAK_NAME = HaogeSpringTwelve
 # Main injection remains unchanged; the WeChat-only probe is an isolated subproject.
 include Addons/HaogeSpringTwelveKayoko/HaogeSpringTwelveKayokoAddon.mk
-include Addons/HaogeSpringTwelveAppData/HaogeSpringTwelveAppDataAddon.mk
 HaogeSpringTwelve_FILES = $(wildcard Hooks/*.xm Sources/*.m Sources/*.mm) $(wildcard Addons/HaogeSpringTwelveSnapper/Sources/*.m) $(HaogeSpringTwelveKayoko_RUNTIME_FILES)
 HaogeSpringTwelve_CFLAGS = -fobjc-arc -DTHEOS_LEAN_AND_MEAN -I$(THEOS)/include -I$(THEOS_PROJECT_DIR)/Sources -I$(THEOS_PROJECT_DIR)/Addons/HaogeSpringTwelveSnapper/Sources $(HaogeSpringTwelveKayoko_INCLUDE_FLAGS) -g0 -flto
 $(foreach source,$(wildcard Addons/HaogeSpringTwelveSnapper/Sources/*.m),$(eval $(source)_CFLAGS += -Wno-error=deprecated-declarations))
@@ -33,6 +32,7 @@ Sources/HaogeSpringTwelveActivation.m_CFLAGS += -fobjc-arc-exceptions -fobjc-exc
 $(foreach source,$(wildcard Sources/HaogeSpringTwelveBattery*.m),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra -Werror))
 HaogeSpringTwelve_FRAMEWORKS = UIKit QuartzCore CoreGraphics CoreFoundation Foundation AVFoundation CoreTelephony Contacts CallKit CoreMedia Photos Accelerate Security WebKit AudioToolbox CoreImage NaturalLanguage
 HaogeSpringTwelve_LIBRARIES = substrate
+include Addons/HaogeSpringTwelveAppData/HaogeSpringTwelveAppDataAddon.mk
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
   HaogeSpringTwelve_LIBRARIES += roothide sandy
   HaogeSpringTwelve_LDFLAGS += -L$(THEOS_PROJECT_DIR)/Addons/HaogeSpringTwelveKayoko/lib
@@ -46,5 +46,5 @@ $(foreach source,$(HaogeSpringTwelveTouchFlow_RUNTIME_FILES),$(eval $(source)_CF
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
-SUBPROJECTS += HaogeSpringTwelvePrefs PowerHelper HaogeRealtimeHelper HaogeWeChatDirect Addons/HaogeSpringTwelveKayoko/Daemon $(HaogeSpringTwelveAppData_RUNTIME_SUBPROJECTS)
+SUBPROJECTS += HaogeSpringTwelvePrefs PowerHelper HaogeRealtimeHelper HaogeWeChatDirect Addons/HaogeSpringTwelveKayoko/Daemon
 include $(THEOS_MAKE_PATH)/aggregate.mk

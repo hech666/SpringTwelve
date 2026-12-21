@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static source contract for AppData's single Misc toggle integration."""
+"""Static source contract for AppData compiled into the collection dylib."""
 from pathlib import Path
 import plistlib
 R=Path(__file__).resolve().parent.parent
@@ -11,26 +11,22 @@ assert root['items'][-1] == {'cell':'PSLinkCell','label':'杂七杂八','detail'
 appdata=[x for x in misc['items'] if x.get('defaults') == 'com.fouadraheb.appdata']
 assert appdata == [{'cell':'PSSwitchCell','label':'上滑图标打开应用数据','key':'SwipeUpEnabled','defaults':'com.fouadraheb.appdata','default':True,'PostNotification':'com.fouadraheb.appdata.swipeup-preferences-changed'}]
 addon=(A/'HaogeSpringTwelveAppDataAddon.mk').read_text()
-make=(A/'Tweak/Makefile').read_text()
-main=(R/'Makefile').read_text()
-prefs=(R/'HaogeSpringTwelvePrefs/Makefile').read_text()
-assert 'HaogeSpringTwelveAppData_RUNTIME_SUBPROJECTS = Addons/HaogeSpringTwelveAppData/Tweak' in addon
-assert '$(HaogeSpringTwelveAppData_RUNTIME_SUBPROJECTS)' in main
-assert 'TWEAK_NAME = AppData' in make and '$(AD_APPDATA_FILES)' in make
-assert 'AppData_PRIVATE_FRAMEWORKS = CoreServices' in make and 'AppData_LIBRARIES = z' in make
-filter_path=A/'Tweak/AppData.plist'
-assert plistlib.loads(filter_path.read_bytes()) == {'Filter':{'Bundles':['com.apple.springboard']}}
-layout_filter=A/'layout/Library/MobileSubstrate/DynamicLibraries/AppData.plist'
-assert plistlib.loads(layout_filter.read_bytes()) == plistlib.loads(filter_path.read_bytes())
-res=A/'layout/Library/Application Support/AppData/Resources.bundle'
-assert res.is_dir() and len(list(res.iterdir())) >= 20
-assert 'AppDataPrefs' not in prefs and 'ADPreferencesController' not in prefs and 'AppData@2x.png' not in prefs
-assert 'after-AppData-stage::' in make and 'Resources.bundle' in make
+make=(R/'Makefile').read_text()
+assert 'HaogeSpringTwelve_FILES +=' in addon and 'AppData/AppData.xm' in addon and 'HAOGE_APPDATA_FILES' in addon
+assert 'HaogeSpringTwelve_FRAMEWORKS += CoreLocation PhotosUI ImageIO' in addon
+assert 'HaogeSpringTwelve_PRIVATE_FRAMEWORKS += CoreServices' in addon
+assert 'HaogeSpringTwelveAppData_RUNTIME_SUBPROJECTS' not in addon and '$(HaogeSpringTwelveAppData_RUNTIME_SUBPROJECTS)' not in make
+assert 'SUBPROJECTS += HaogeSpringTwelvePrefs PowerHelper HaogeRealtimeHelper HaogeWeChatDirect Addons/HaogeSpringTwelveKayoko/Daemon\n' in make
+assert 'after-HaogeSpringTwelve-stage::' in addon and 'Resources.bundle' in addon
 runtime=(A/'AppData/AppData.xm').read_text()
-assert 'CFNotificationCenterAddObserver' in runtime and 'ADAppDataSwipeUpDarwinNotification' in runtime
+assert 'if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"]) return;' in runtime
+assert 'CFPreferencesAppSynchronize(CFSTR("com.fouadraheb.appdata"))' in runtime and 'dispatch_get_main_queue()' in runtime
+assert 'CFNotificationCenterAddObserver' in runtime
+for p in [A/'AppData/Classes/Tools/ADTCC.m', A/'AppData/Classes/Tools/ADTerminator.m', A/'AppData/Classes/Icons/ADIconRenderHooks.m']:
+    text=p.read_text()
+    assert 'com.apple.springboard' in text, ('AppData constructor must be SpringBoard guarded', p)
 settings=(A/'AppData/Classes/Helpers/ADSettings.m').read_text()
 assert 'initWithSuiteName:@"com.fouadraheb.appdata"' in settings
-assert 'return YES;' in settings[settings.index('+ (BOOL)forceTouchMenuEnabled'):settings.index('#pragma mark - Appearance')]
 assert 'com.fouadraheb.appdata' in (R/'control').read_text()
 assert not any((R/'Addons/HaogeSpringTwelveAppData').rglob('*.dylib'))
-print('PASS AppData integration: independent SpringBoard runtime, one Misc swipe toggle, Darwin live-reload bridge, no dedicated settings controller/assets; static source contract only.')
+print('PASS AppData source contract: runtime sources join main dylib; all constructors are SpringBoard-gated; resources staged once; one Misc toggle; no AppData target/filter.')

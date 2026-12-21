@@ -6,7 +6,10 @@ static void ADAppDataSwipeUpDarwinNotification(CFNotificationCenterRef center, v
     (void)name;
     (void)object;
     (void)userInfo;
-    [[NSNotificationCenter defaultCenter] postNotificationName:kAppDataSwipeUpPreferencesChangedNotification object:nil];
+    CFPreferencesAppSynchronize(CFSTR("com.fouadraheb.appdata"));
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[NSNotificationCenter defaultCenter] postNotificationName:kAppDataSwipeUpPreferencesChangedNotification object:nil];
+    });
 }
 
 %group SHARED_HOOKS
@@ -180,6 +183,7 @@ static void ADAppDataSwipeUpDarwinNotification(CFNotificationCenterRef center, v
 
 
 %ctor {
+    if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"]) return;
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, ADAppDataSwipeUpDarwinNotification, (__bridge CFStringRef)kAppDataSwipeUpPreferencesChangedNotification, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
     %init(SHARED_HOOKS);
     

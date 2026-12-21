@@ -49,22 +49,19 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
         assert marker in prefs_binary, ('Kayoko preference reader/writer missing from shared bundle', marker)
 
     dylibs = list(root.rglob('*.dylib'))
-    expected_dylibs = {'HaogeSpringTwelve.dylib', 'HaogeWeChatDirect.dylib', 'AppData.dylib'}
-    assert len(dylibs) == 3 and {p.name for p in dylibs} == expected_dylibs
+    expected_dylibs = {'HaogeSpringTwelve.dylib', 'HaogeWeChatDirect.dylib'}
+    assert len(dylibs) == 2 and {p.name for p in dylibs} == expected_dylibs
     main_dylib = next(p for p in dylibs if p.name == 'HaogeSpringTwelve.dylib')
     probe_dylib = next(p for p in dylibs if p.name == 'HaogeWeChatDirect.dylib')
-    appdata_dylib = next(p for p in dylibs if p.name == 'AppData.dylib')
-    verify_macho(appdata_dylib)
-    appdata_bytes = appdata_dylib.read_bytes()
+    binary = main_dylib.read_bytes()
     for marker in (b'SBIconImageView', b'appDataDidSwipeUp:', b'ADDataViewController',
-                   b'com.fouadraheb.appdata', b'ADVersionController'):
-        assert marker in appdata_bytes, ('AppData runtime missing from independent dylib', marker)
+                   b'com.fouadraheb.appdata', b'ADVersionController',
+                   b'com.fouadraheb.appdata.swipeup-preferences-changed', b'ADIconRenderHooks'):
+        assert marker in binary, ('Merged AppData runtime missing from main dylib', marker)
     appdata_filters = list(root.rglob('AppData.plist'))
-    assert len(appdata_filters) == 1
-    assert plistlib.loads(appdata_filters[0].read_bytes()) == {'Filter': {'Bundles': ['com.apple.springboard']}}
+    assert not appdata_filters, 'AppData must use the main dylib injection filter when merged'
     appdata_resources = root / 'Library/Application Support/AppData/Resources.bundle'
     assert appdata_resources.is_dir() and len(list(appdata_resources.iterdir())) >= 20
-    binary = main_dylib.read_bytes()
     for marker in (b'ApelinLoaded', b'UIStatusBarWindow',
                    b'KayokoHistoryDidChangeNotification', b'codes.aurora.kayoko.core.show',
                    b'UIKeyboardAutocorrectionController', b'UISystemKeyboardDockController',
@@ -171,6 +168,6 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     with tarfile.open(fileobj=io.BytesIO(payload), mode='r|*') as archive:
         for item in archive:
             assert item.uid == 0 and item.gid == 0, ('non-root package ownership', item.name)
-    print('PASS AppData.dylib (SpringBoard-only) + collection main dylib + WeChat direct; shared AppData prefs integrated; arm64e signatures and helper checks verified')
+    print('PASS merged AppData runtime in HaogeSpringTwelve.dylib + WeChat direct; no AppData.dylib/filter; shared toggle/resources and arm64e signatures/helper checks verified')
     print('PASS arm64e signatures, helper entitlements/mode, phone settings, icon, license, no user audio')
 print('Package SHA256', hashlib.sha256(package.read_bytes()).hexdigest())
