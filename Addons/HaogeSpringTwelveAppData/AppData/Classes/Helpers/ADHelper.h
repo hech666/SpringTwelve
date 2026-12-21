@@ -8,6 +8,8 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
+@class SBSApplicationShortcutItem;
+
 #define kSBApplicationShortcutItemType  @"com.fouadraheb.appdata"
 
 @interface ADHelper : NSObject
