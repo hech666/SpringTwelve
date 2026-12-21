@@ -17,5 +17,3 @@ include $(THEOS_MAKE_PATH)/tweak.mk
 after-AppData-stage::
 	mkdir -p "$(THEOS_STAGING_DIR)/Library/Application Support/AppData"
 	cp -a "$(AD_APPDATA_ROOT)/layout/Library/Application Support/AppData/Resources.bundle" "$(THEOS_STAGING_DIR)/Library/Application Support/AppData/"
-	mkdir -p "$(THEOS_STAGING_DIR)/Library/MobileSubstrate/DynamicLibraries"
-	cp "$(AD_APPDATA_ROOT)/layout/Library/MobileSubstrate/DynamicLibraries/AppData.plist" "$(THEOS_STAGING_DIR)/Library/MobileSubstrate/DynamicLibraries/AppData.plist"

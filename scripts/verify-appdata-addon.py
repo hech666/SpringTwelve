@@ -15,8 +15,10 @@ assert 'HaogeSpringTwelveAppData_RUNTIME_SUBPROJECTS = Addons/HaogeSpringTwelveA
 assert '$(HaogeSpringTwelveAppData_RUNTIME_SUBPROJECTS)' in main
 assert 'TWEAK_NAME = AppData' in make and '$(AD_APPDATA_FILES)' in make
 assert 'AppData_PRIVATE_FRAMEWORKS = CoreServices' in make and 'AppData_LIBRARIES = z' in make
-filter_path=A/'layout/Library/MobileSubstrate/DynamicLibraries/AppData.plist'
+filter_path=A/'Tweak/AppData.plist'
 assert plistlib.loads(filter_path.read_bytes()) == {'Filter':{'Bundles':['com.apple.springboard']}}
+layout_filter=A/'layout/Library/MobileSubstrate/DynamicLibraries/AppData.plist'
+assert plistlib.loads(layout_filter.read_bytes()) == plistlib.loads(filter_path.read_bytes())
 res=A/'layout/Library/Application Support/AppData/Resources.bundle'
 assert res.is_dir() and len(list(res.iterdir())) >= 20
 assert 'ADPreferencesController.m' in prefs and 'ADSettings.m' in prefs and 'ADAppearance.m' in prefs and 'ADHelper.m' in prefs
