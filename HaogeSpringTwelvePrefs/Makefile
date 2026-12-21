@@ -41,4 +41,4 @@ include $(THEOS_MAKE_PATH)/bundle.mk
 # The Kayoko controller loads this plist by name from the shared prefs bundle.
 after-HaogeSpringTwelvePrefs-stage::
 	cp ../Addons/HaogeSpringTwelveKayoko/Preferences/Resources/Kayoko.plist $(THEOS_STAGING_DIR)$(HaogeSpringTwelvePrefs_INSTALL_PATH)/HaogeSpringTwelvePrefs.bundle/
-	cp ../Addons/HaogeSpringTwelveAppData/AppDataPrefs/Resources/AppData@2x.png ../Addons/HaogeSpringTwelveAppData/AppDataPrefs/Resources/AppData@3x.png $(THEOS_STAGING_DIR)$(HaogeSpringTwelvePrefs_INSTALL_PATH)/HaogeSpringTwelvePrefs.bundle/
+	cp ../Addons/HaogeSpringTwelveAppData/AppDataPrefs/AppData@2x.png ../Addons/HaogeSpringTwelveAppData/AppDataPrefs/AppData@3x.png $(THEOS_STAGING_DIR)$(HaogeSpringTwelvePrefs_INSTALL_PATH)/HaogeSpringTwelvePrefs.bundle/
