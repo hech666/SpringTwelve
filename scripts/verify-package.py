@@ -31,6 +31,12 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     assert any(x.get('key') == 'ActivationMethod' for x in kayoko_items)
     prefs = bundle / 'HaogeSpringTwelvePrefs'
     verify_macho(prefs)
+    prefs_binary = prefs.read_bytes()
+    for marker in (b'codes.aurora.kayoko.preferences', b'codes.aurora.kayoko.preferences.reload',
+                   b'initWithSuiteName:', b'setPersistentDomain:forName:',
+                   b'haoge_springtwelve_migrateLegacyKayokoPreferences',
+                   b'HaogeSpringTwelveKayokoPrefsController'):
+        assert marker in prefs_binary, ('Kayoko preference reader/writer missing from shared bundle', marker)
 
     dylibs = list(root.rglob('*.dylib'))
     assert len(dylibs) == 2 and {p.name for p in dylibs} == {'HaogeSpringTwelve.dylib','HaogeWeChatDirect.dylib'}
