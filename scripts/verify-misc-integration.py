@@ -53,7 +53,9 @@ assert 'haoge_springtwelve_motionXNeedsServiceRestart(key, previousValue, curren
 assert '"restart-motionx-services"' in page and 'posix_spawn(&pid' in page
 misc=plistlib.loads((R/'HaogeSpringTwelvePrefs/Resources/HaogeSpringTwelveMisc.plist').read_bytes())
 groups = [item for item in misc['items'] if item.get('cell') == 'PSGroupCell']
-assert all('footerText' not in item for item in groups[:-1])
+kayoko_groups = [item for item in groups if item.get('label') == '剪贴板管理']
+assert len(kayoko_groups) == 1 and kayoko_groups[0].get('footerText') == 'Kayoko 的完整设置和总开关。'
+assert all('footerText' not in item for item in groups[:-1] if item not in kayoko_groups)
 assert groups[-1].get('label') == '电池设备信息'
 assert groups[-1].get('footerText') == '长按 0.4 秒显示；未取得数据以“—”显示；CPU 频率为型号静态值。'
 print('PASS Misc source integration: 2 startup-gated explicit installers; 1 dylib; MRC scoped; install scripts unchanged; v47 saved-only restart; legacy groups unchanged; battery footer only (not hook/device tests)')
