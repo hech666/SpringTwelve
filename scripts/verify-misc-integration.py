@@ -52,10 +52,12 @@ page=(R/'HaogeSpringTwelvePrefs/HaogeSpringTwelveMiscListController.m').read_tex
 assert 'haoge_springtwelve_motionXNeedsServiceRestart(key, previousValue, currentValue)' in page
 assert '"restart-motionx-services"' in page and 'posix_spawn(&pid' in page
 misc=plistlib.loads((R/'HaogeSpringTwelvePrefs/Resources/HaogeSpringTwelveMisc.plist').read_bytes())
+root=plistlib.loads((R/'HaogeSpringTwelvePrefs/Resources/HaogeSpringTwelveRoot.plist').read_bytes())
+assert root['items'][4] == {'cell':'PSGroupCell','label':'剪贴板管理'}
+assert root['items'][5] == {'cell':'PSLinkCell','label':'Kayoko 剪贴板管理','detail':'HaogeSpringTwelveKayokoPrefsController'}
+assert not any('Kayoko' in item.get('label','') or item.get('label') == '剪贴板管理' for item in misc['items'])
 groups = [item for item in misc['items'] if item.get('cell') == 'PSGroupCell']
-kayoko_groups = [item for item in groups if item.get('label') == '剪贴板管理']
-assert len(kayoko_groups) == 1 and kayoko_groups[0].get('footerText') == 'Kayoko 的完整设置和总开关。'
-assert all('footerText' not in item for item in groups[:-1] if item not in kayoko_groups)
+assert all('footerText' not in item for item in groups[:-1])
 assert groups[-1].get('label') == '电池设备信息'
 assert groups[-1].get('footerText') == '长按 0.4 秒显示；未取得数据以“—”显示；CPU 频率为型号静态值。'
-print('PASS Misc source integration: 2 startup-gated explicit installers; 1 dylib; MRC scoped; install scripts unchanged; v47 saved-only restart; legacy groups unchanged; battery footer only (not hook/device tests)')
+print('PASS Misc source integration: 2 startup-gated explicit installers; 1 dylib; MRC scoped; install scripts unchanged; v47 saved-only restart; Kayoko moved to dedicated root category; battery footer only (not hook/device tests)')

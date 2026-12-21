@@ -7,10 +7,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>总开关</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -22,7 +20,7 @@
 			<key>key</key>
 			<string>Enabled</string>
 			<key>label</key>
-			<string>启用 Kayoko</string>
+			<string>启用剪贴板管理</string>
 			<key>PostNotification</key>
 			<string>codes.aurora.kayoko.preferences.reload</string>
 		</dict>
@@ -62,41 +60,9 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>codes.aurora.kayoko.preferences</string>
-			<key>key</key>
-			<string>SaveText</string>
-			<key>label</key>
-			<string>保存文本</string>
-			<key>PostNotification</key>
-			<string>codes.aurora.kayoko.preferences.reload</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>codes.aurora.kayoko.preferences</string>
-			<key>key</key>
-			<string>SaveImages</string>
-			<key>label</key>
-			<string>保存图片</string>
-			<key>PostNotification</key>
-			<string>codes.aurora.kayoko.preferences.reload</string>
-		</dict>
-		<dict>
-			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>行为</string>
-			<key>footerText</key>
-			<string>「预测栏」方式会在键盘的「数字面板」（123）上显示自定义建议。</string>
-			<key>isStaticText</key>
-			<true/>
+			<string>激活方式</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -108,7 +74,7 @@
 			<key>defaults</key>
 			<string>codes.aurora.kayoko.preferences</string>
 			<key>label</key>
-			<string>激活方式：</string>
+			<string>激活方式</string>
 			<key>key</key>
 			<string>ActivationMethod</string>
 			<key>validValues</key>
@@ -124,58 +90,8 @@
 			<key>PostNotification</key>
 			<string>codes.aurora.kayoko.preferences.reload</string>
 		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>codes.aurora.kayoko.preferences</string>
-			<key>key</key>
-			<string>AutomaticallyPaste</string>
-			<key>label</key>
-			<string>自动粘贴</string>
-			<key>PostNotification</key>
-			<string>codes.aurora.kayoko.preferences.reload</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>输入、复制和粘贴文字来试用你的更改。</string>
-			<key>isStaticText</key>
-			<true/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSEditTextCell</string>
-			<key>placeholder</key>
-			<string>许个愿吧...</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>工具</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>注销</string>
-			<key>action</key>
-			<string>haoge_springtwelve_requestLogout:</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>重置设置</string>
-			<key>action</key>
-			<string>resetPrompt</string>
-		</dict>
 	</array>
 	<key>title</key>
-	<string>Kayoko</string>
+	<string>剪贴板管理</string>
 </dict>
 </plist>

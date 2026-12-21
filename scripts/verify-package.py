@@ -29,6 +29,10 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     assert any(x.get('key') == 'Enabled' and x.get('defaults') == 'codes.aurora.kayoko.preferences' for x in kayoko_items)
     assert any(x.get('key') == 'MaximumHistoryAmount' for x in kayoko_items)
     assert any(x.get('key') == 'ActivationMethod' for x in kayoko_items)
+    assert {x.get('key') for x in kayoko_items if x.get('key')} == {'Enabled', 'MaximumHistoryAmount', 'ActivationMethod'}
+    root_page = plistlib.loads((bundle / 'HaogeSpringTwelveRoot.plist').read_bytes())
+    assert {'cell':'PSGroupCell', 'label':'剪贴板管理'} in root_page['items']
+    assert {'cell':'PSLinkCell', 'label':'Kayoko 剪贴板管理', 'detail':'HaogeSpringTwelveKayokoPrefsController'} in root_page['items']
     prefs = bundle / 'HaogeSpringTwelvePrefs'
     verify_macho(prefs)
     prefs_binary = prefs.read_bytes()

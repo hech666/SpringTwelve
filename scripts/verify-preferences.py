@@ -7,8 +7,8 @@ resources = Path(sys.argv[1]) if len(sys.argv) > 1 else project/'HaogeSpringTwel
 contract = json.loads((project/'scripts/preferences-contract.json').read_text())
 root = plistlib.loads((resources/'HaogeSpringTwelveRoot.plist').read_bytes())
 pages = [('Phone','电话设置'),('DisableHide','禁用和隐藏'),('General','常规设置'),('Misc','杂七杂八')]
-assert len(root['items']) == 5
-# Existing Settings Collection pages are preserved; the imported page is added before Misc.
+assert len(root['items']) == 7
+# Existing Settings Collection pages are preserved; Kayoko now has its own root category.
 # The original 39 primary-domain keys remain unchanged; TouchFlow is separate.
 seen = {}
 touchflow_items = []
@@ -30,10 +30,15 @@ for link,(name,title) in zip(root['items'][:3], pages[:3]):
     controller = (project/'HaogeSpringTwelvePrefs'/(cls+'.m')).read_text()
     assert '@interface '+cls+' : HaogeSpringTwelveRootListController' in controller
     assert '@"'+resource+'"' in controller
-# The screenshot page belongs to the existing preference bundle.
+# The screenshot page and dedicated Kayoko clipboard category belong to the shared preference bundle.
 assert root['items'][3] == {'cell':'PSLinkCell','label':'区域截图','detail':'Snapper4RootListController'}
-link = root['items'][4]
-assert link == {'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
+assert root['items'][4] == {'cell':'PSGroupCell','label':'剪贴板管理'}
+assert root['items'][5] == {'cell':'PSLinkCell','label':'Kayoko 剪贴板管理','detail':'HaogeSpringTwelveKayokoPrefsController'}
+assert root['items'][6] == {'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
+kayoko = plistlib.loads((project/'Addons/HaogeSpringTwelveKayoko/Preferences/Resources/Kayoko.plist').read_bytes())
+kayoko_keys = [item.get('key') for item in kayoko['items'] if 'key' in item]
+assert kayoko_keys == ['Enabled', 'MaximumHistoryAmount', 'ActivationMethod'], kayoko_keys
+assert kayoko['title'] == '剪贴板管理'
 name, title = 'Misc', '杂七杂八'
 cls = 'HaogeSpringTwelveMiscListController'; resource='HaogeSpringTwelveMisc'
 page = plistlib.loads((resources/(resource+'.plist')).read_bytes())

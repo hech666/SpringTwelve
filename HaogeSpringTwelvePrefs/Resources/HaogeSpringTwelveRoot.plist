@@ -40,6 +40,20 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>剪贴板管理</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>label</key>
+			<string>Kayoko 剪贴板管理</string>
+			<key>detail</key>
+			<string>HaogeSpringTwelveKayokoPrefsController</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSLinkCell</string>
 			<key>label</key>
 			<string>杂七杂八</string>
