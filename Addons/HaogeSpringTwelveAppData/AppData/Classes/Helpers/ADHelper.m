@@ -45,6 +45,7 @@
             UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"无法打开目录" message:message preferredStyle:UIAlertControllerStyleAlert];
             if (path.length > 0) {
                 [alert addAction:[UIAlertAction actionWithTitle:@"复制路径" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+                    (void)action;
                     [UIPasteboard generalPasteboard].string = path;
                 }]];
             }
