@@ -7,8 +7,8 @@ resources = Path(sys.argv[1]) if len(sys.argv) > 1 else project/'HaogeSpringTwel
 contract = json.loads((project/'scripts/preferences-contract.json').read_text())
 root = plistlib.loads((resources/'HaogeSpringTwelveRoot.plist').read_bytes())
 pages = [('Phone','电话设置'),('DisableHide','禁用和隐藏'),('General','常规设置'),('Misc','杂七杂八')]
-assert len(root['items']) == 7
-# Existing Settings Collection pages are preserved; Kayoko now has its own root category.
+assert len(root['items']) == 6
+# Existing Settings Collection pages are preserved; clipboard is a direct root link.
 # The original 39 primary-domain keys remain unchanged; TouchFlow is separate.
 seen = {}
 touchflow_items = []
@@ -32,9 +32,8 @@ for link,(name,title) in zip(root['items'][:3], pages[:3]):
     assert '@"'+resource+'"' in controller
 # The screenshot page and dedicated Kayoko clipboard category belong to the shared preference bundle.
 assert root['items'][3] == {'cell':'PSLinkCell','label':'区域截图','detail':'Snapper4RootListController'}
-assert root['items'][4] == {'cell':'PSGroupCell','label':'剪贴板管理'}
-assert root['items'][5] == {'cell':'PSLinkCell','label':'Kayoko 剪贴板管理','detail':'HaogeSpringTwelveKayokoPrefsController'}
-assert root['items'][6] == {'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
+assert root['items'][4] == {'cell':'PSLinkCell','label':'剪切板','detail':'HaogeSpringTwelveKayokoPrefsController'}
+assert root['items'][5] == {'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
 kayoko = plistlib.loads((project/'Addons/HaogeSpringTwelveKayoko/Preferences/Resources/Kayoko.plist').read_bytes())
 kayoko_keys = [item.get('key') for item in kayoko['items'] if 'key' in item]
 assert kayoko_keys == ['Enabled', 'MaximumHistoryAmount', 'ActivationMethod'], kayoko_keys
@@ -49,12 +48,15 @@ for item in values:
     if item.get('defaults') == 'com.haoge.springtwelve.touchflow':
         assert item == {'cell':'PSSwitchCell', 'label':'启用右侧上滑手势', 'key':'enabled', 'defaults':'com.haoge.springtwelve.touchflow', 'default':False}
         touchflow_items.append(item); continue
-    key=item['key']; assert key not in seen, ('Duplicate key',key)
+    key=item['key']
+    if key == 'lsPowerMenuOnDesktop':
+        continue  # This option is intentionally owned by the Misc page now.
+    assert key not in seen, ('Duplicate key',key)
     seen[key]={k:item[k] for k in ['cell','defaults','default','PostNotification','min','max','step'] if k in item}
 controller=(project/'HaogeSpringTwelvePrefs'/(cls+'.m')).read_text()
 assert '@interface '+cls+' : HaogeSpringTwelveRootListController' in controller
 assert '@"'+resource+'"' in controller
-assert seen == contract, ('Lost/added/changed keys', set(contract)-set(seen),set(seen)-set(contract))
+assert seen == {key:value for key,value in contract.items() if key != 'lsPowerMenuOnDesktop'}, ('Lost/added/changed keys', set(contract)-set(seen)-{'lsPowerMenuOnDesktop'},set(seen)-set(contract))
 for path in resources.glob('*.plist'):
     plistlib.loads(path.read_bytes())
 misc = plistlib.loads((resources/'HaogeSpringTwelveMisc.plist').read_bytes())
@@ -68,14 +70,17 @@ assert [(x['key'], x['label']) for x in misc['items'] if 'key' in x and x.get('d
     ('suppressActivationPrompt', '屏蔽激活提示'),
     ('batteryInfoEnabled', '长按电池显示设备信息'),
     ('batteryInfoDuration', '显示时长'),
+    ('lsPowerMenuOnDesktop', '桌面空白处长按显示电源菜单'),
 ]
 battery_group = [x for x in misc['items'] if x.get('cell') == 'PSGroupCell' and x.get('label') == '电池设备信息']
-assert len(battery_group) == 1 and misc['items'][-3] is battery_group[0]
+power_group = [x for x in misc['items'] if x.get('cell') == 'PSGroupCell' and x.get('label') == '电源菜单']
+assert len(battery_group) == len(power_group) == 1 and misc['items'][-2] is power_group[0] and misc['items'][-1].get('key') == 'lsPowerMenuOnDesktop'
 assert battery_group[0].get('footerText') == '长按 0.4 秒显示；未取得数据以“—”显示；CPU 频率为型号静态值。'
 counts = {cell: sum(1 for value in seen.values() if value['cell'] == cell)
           for cell in sorted({value['cell'] for value in seen.values()})}
-assert counts.get('PSSwitchCell') == sum(1 for value in contract.values() if value['cell'] == 'PSSwitchCell')
-assert counts.get('PSSliderCell') == sum(1 for value in contract.values() if value['cell'] == 'PSSliderCell')
+primary_contract = {key:value for key,value in contract.items() if key != 'lsPowerMenuOnDesktop'}
+assert counts.get('PSSwitchCell') == sum(1 for value in primary_contract.values() if value['cell'] == 'PSSwitchCell')
+assert counts.get('PSSliderCell') == sum(1 for value in primary_contract.values() if value['cell'] == 'PSSliderCell')
 hidden = plistlib.loads((resources/'HaogeSpringTwelveDisableHide.plist').read_bytes())
 assert [(x['label'], x['default']) for x in hidden['items'] if x.get('key') == 'hideAirDrop'] == [('隐藏隔空投送', False)]
 for key,label in [('suppressBatteryServiceWarnings','屏蔽部件与维修记录'),

@@ -136,6 +136,26 @@
 			<key>showValue</key>
 			<true/>
 		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>电源菜单</string>
+			<key>footerText</key>
+			<string>菜单中的注销与重启操作具有风险；所有破坏性操作均要求二次确认。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>桌面空白处长按显示电源菜单</string>
+			<key>key</key>
+			<string>lsPowerMenuOnDesktop</string>
+			<key>defaults</key>
+			<string>com.haoge.springtwelve</string>
+			<key>default</key>
+			<false/>
+		</dict>
 	</array>
 </dict>
 </plist>

@@ -33,7 +33,7 @@ extern NSString *AxsGetPrefString(NSString *key, NSString *defaultValue);
 }
 
 - (NSString *)name {
-    return @"Axs-OCR";
+    return @"OCR";
 }
 
 - (void)processImage:(UIImage *)image {

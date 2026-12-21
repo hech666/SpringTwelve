@@ -10,7 +10,7 @@
 - (instancetype)init
 {
     return [super initWithIdentifier:@"com.axs.snapper4.plugin.urlscheme"
-                                name:@"Axs-URL"
+                                name:@"URL"
                             iconName:@"action_urlscheme"
                           actionKind:4
                               bottom:NO

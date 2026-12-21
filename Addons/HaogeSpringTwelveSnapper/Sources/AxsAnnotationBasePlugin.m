@@ -24,7 +24,7 @@
 }
 
 - (NSString *)name {
-    return @"Axs-标记";
+    return @"标记";
 }
 
 @end

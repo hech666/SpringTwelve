@@ -51,7 +51,7 @@ bootstrap=(A/'Hooks/HaogeSpringTwelveTouchFlowBootstrap.m').read_text()
 assert all(s in bootstrap for s in ('com.apple.springboard','processName','dispatch_get_main_queue','dispatch_once','installHooks'))
 assert not re.search(r'__attribute__\s*\(\(\s*constructor|^\s*%ctor',bootstrap,re.M)
 links=plistlib.loads((R/'HaogeSpringTwelvePrefs/Resources/HaogeSpringTwelveRoot.plist').read_bytes())['items']
-assert len(links)==7 and links[3]=={'cell':'PSLinkCell','label':'区域截图','detail':'Snapper4RootListController'} and links[4]=={'cell':'PSGroupCell','label':'剪贴板管理'} and links[5]=={'cell':'PSLinkCell','label':'Kayoko 剪贴板管理','detail':'HaogeSpringTwelveKayokoPrefsController'} and links[6]=={'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
+assert len(links)==6 and links[3]=={'cell':'PSLinkCell','label':'区域截图','detail':'Snapper4RootListController'} and links[4]=={'cell':'PSLinkCell','label':'剪切板','detail':'HaogeSpringTwelveKayokoPrefsController'} and links[5]=={'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
 geometry=(A/'Sources/HaogeSpringTwelveTouchFlowGeometry.h').read_text()
 assert '*farDistance=*nearDistance+1' not in geometry
 assert geometry.index('upward(dx,dy,farDistance)')<geometry.index('upward(dx,dy,nearDistance)')

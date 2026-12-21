@@ -53,11 +53,11 @@ assert 'haoge_springtwelve_motionXNeedsServiceRestart(key, previousValue, curren
 assert '"restart-motionx-services"' in page and 'posix_spawn(&pid' in page
 misc=plistlib.loads((R/'HaogeSpringTwelvePrefs/Resources/HaogeSpringTwelveMisc.plist').read_bytes())
 root=plistlib.loads((R/'HaogeSpringTwelvePrefs/Resources/HaogeSpringTwelveRoot.plist').read_bytes())
-assert root['items'][4] == {'cell':'PSGroupCell','label':'剪贴板管理'}
-assert root['items'][5] == {'cell':'PSLinkCell','label':'Kayoko 剪贴板管理','detail':'HaogeSpringTwelveKayokoPrefsController'}
-assert not any('Kayoko' in item.get('label','') or item.get('label') == '剪贴板管理' for item in misc['items'])
+assert root['items'][4] == {'cell':'PSLinkCell','label':'剪切板','detail':'HaogeSpringTwelveKayokoPrefsController'}
+assert not any('Kayoko' in item.get('label','') or item.get('label') in ('剪贴板管理','剪切板') for item in misc['items'])
 groups = [item for item in misc['items'] if item.get('cell') == 'PSGroupCell']
-assert all('footerText' not in item for item in groups[:-1])
-assert groups[-1].get('label') == '电池设备信息'
-assert groups[-1].get('footerText') == '长按 0.4 秒显示；未取得数据以“—”显示；CPU 频率为型号静态值。'
+assert all(item.get('label') in ('电池设备信息','电源菜单') for item in groups if 'footerText' in item)
+assert groups[-1].get('label') == '电源菜单'
+assert misc['items'][-1].get('key') == 'lsPowerMenuOnDesktop'
+assert groups[-1].get('footerText') == '菜单中的注销与重启操作具有风险；所有破坏性操作均要求二次确认。'
 print('PASS Misc source integration: 2 startup-gated explicit installers; 1 dylib; MRC scoped; install scripts unchanged; v47 saved-only restart; Kayoko moved to dedicated root category; battery footer only (not hook/device tests)')

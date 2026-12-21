@@ -69,7 +69,7 @@ static void AxsBigShotReplyCallback(CFNotificationCenterRef center, void *observ
 
 - (NSString *)name
 {
-    return @"Axs-长截图";
+    return @"长截图";
 }
 
 - (BOOL)isBottomPlugin

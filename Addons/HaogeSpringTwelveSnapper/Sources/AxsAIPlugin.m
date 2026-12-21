@@ -53,7 +53,7 @@ extern NSData *AxsJPEGDataFromImage(UIImage *image, double maxLength);
 }
 
 - (NSString *)name {
-    return self.toolIndex == 0 ? @"Axs-互译" : @"Axs-问答";
+    return self.toolIndex == 0 ? @"互译" : @"问答";
 }
 
 - (void)processImage:(UIImage *)image {
