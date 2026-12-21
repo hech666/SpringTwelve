@@ -32,11 +32,18 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     assert {x.get('key') for x in kayoko_items if x.get('key')} == {'Enabled', 'MaximumHistoryAmount', 'ActivationMethod'}
     root_page = plistlib.loads((bundle / 'HaogeSpringTwelveRoot.plist').read_bytes())
     assert {'cell':'PSLinkCell', 'label':'剪切板', 'detail':'HaogeSpringTwelveKayokoPrefsController'} in root_page['items']
+    assert {'cell':'PSLinkCell', 'label':'应用数据', 'detail':'ADPreferencesController'} in root_page['items']
     assert root_page['items'][-1] == {'cell':'PSLinkCell', 'label':'杂七杂八', 'detail':'HaogeSpringTwelveMiscListController'}
     assert not any(x.get('label') == '剪贴板管理' for x in root_page['items'])
     prefs = bundle / 'HaogeSpringTwelvePrefs'
     verify_macho(prefs)
     prefs_binary = prefs.read_bytes()
+    for marker in (b'ADPreferencesController', '在主屏幕查看和管理应用数据'.encode(), b'SwipeUpEnabled',
+                   b'com.fouadraheb.appdata', '上滑图标'.encode(), b'ADSelectListTableViewController'):
+        assert marker in prefs_binary, ('AppData settings controller missing from shared bundle', marker)
+    assert '长按快捷菜单'.encode() not in prefs_binary, 'Do not expose the upstream no-op ForceTouch preference'
+    assert (bundle / 'AppData@2x.png').is_file() and (bundle / 'AppData@3x.png').is_file()
+    assert not list(root.rglob('AppDataPrefs.bundle')), 'Standalone AppData preference bundle must not be installed'
     for marker in (b'codes.aurora.kayoko.preferences', b'codes.aurora.kayoko.preferences.reload',
                    b'initWithSuiteName:', b'setPersistentDomain:forName:',
                    b'haoge_springtwelve_migrateLegacyKayokoPreferences',
@@ -44,10 +51,21 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
         assert marker in prefs_binary, ('Kayoko preference reader/writer missing from shared bundle', marker)
 
     dylibs = list(root.rglob('*.dylib'))
-    expected_dylibs = {'HaogeSpringTwelve.dylib', 'HaogeWeChatDirect.dylib'}
-    assert len(dylibs) == 2 and {p.name for p in dylibs} == expected_dylibs
+    expected_dylibs = {'HaogeSpringTwelve.dylib', 'HaogeWeChatDirect.dylib', 'AppData.dylib'}
+    assert len(dylibs) == 3 and {p.name for p in dylibs} == expected_dylibs
     main_dylib = next(p for p in dylibs if p.name == 'HaogeSpringTwelve.dylib')
     probe_dylib = next(p for p in dylibs if p.name == 'HaogeWeChatDirect.dylib')
+    appdata_dylib = next(p for p in dylibs if p.name == 'AppData.dylib')
+    verify_macho(appdata_dylib)
+    appdata_bytes = appdata_dylib.read_bytes()
+    for marker in (b'SBIconImageView', b'appDataDidSwipeUp:', b'ADDataViewController',
+                   b'com.fouadraheb.appdata', b'ADVersionController'):
+        assert marker in appdata_bytes, ('AppData runtime missing from independent dylib', marker)
+    appdata_filters = list(root.rglob('AppData.plist'))
+    assert len(appdata_filters) == 1
+    assert plistlib.loads(appdata_filters[0].read_bytes()) == {'Filter': {'Bundles': ['com.apple.springboard']}}
+    appdata_resources = root / 'Library/Application Support/AppData/Resources.bundle'
+    assert appdata_resources.is_dir() and len(list(appdata_resources.iterdir())) >= 20
     binary = main_dylib.read_bytes()
     for marker in (b'ApelinLoaded', b'UIStatusBarWindow',
                    b'KayokoHistoryDidChangeNotification', b'codes.aurora.kayoko.core.show',
@@ -155,6 +173,6 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     with tarfile.open(fileobj=io.BytesIO(payload), mode='r|*') as archive:
         for item in archive:
             assert item.uid == 0 and item.gid == 0, ('non-root package ownership', item.name)
-    print('PASS one HaogeSpringTwelve injection dylib + separately signed realtime helper')
+    print('PASS AppData.dylib (SpringBoard-only) + collection main dylib + WeChat direct; shared AppData prefs integrated; arm64e signatures and helper checks verified')
     print('PASS arm64e signatures, helper entitlements/mode, phone settings, icon, license, no user audio')
 print('Package SHA256', hashlib.sha256(package.read_bytes()).hexdigest())

@@ -6,6 +6,6 @@ Description: 多款桌面与电话小功能汇总，轻量自定义，原生风�
 Maintainer: Haoge
 Author: Haoge
 Section: Haoge-Tweaks
-Depends: mobilesubstrate, preferenceloader, com.opa334.libsandy
-Conflicts: codes.aurora.kayoko, dev.traurige.kayoko, com.axs.springtwelve, com.axs.callrecorder, com.iosdump.qyjt, com.axs.snapper4, com.jontelang.snapper3, com.susudear.stayshot, com.axs.snapper3tag, com.iosdump.shellx
-Replaces: codes.aurora.kayoko, dev.traurige.kayoko, com.axs.springtwelve, com.axs.callrecorder
+Depends: firmware (>= 15.0), mobilesubstrate, preferenceloader, com.opa334.libsandy
+Conflicts: codes.aurora.kayoko, dev.traurige.kayoko, com.fouadraheb.appdata, com.iosdump.appdata, com.axs.springtwelve, com.axs.callrecorder, com.iosdump.qyjt, com.axs.snapper4, com.jontelang.snapper3, com.susudear.stayshot, com.axs.snapper3tag, com.iosdump.shellx
+Replaces: codes.aurora.kayoko, dev.traurige.kayoko, com.fouadraheb.appdata, com.axs.springtwelve, com.axs.callrecorder

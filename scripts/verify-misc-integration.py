@@ -60,4 +60,4 @@ assert all(item.get('label') in ('电池设备信息','电源菜单') for item i
 assert groups[-1].get('label') == '电源菜单'
 assert misc['items'][-1].get('key') == 'lsPowerMenuOnDesktop'
 assert groups[-1].get('footerText') == '菜单中的注销与重启操作具有风险；所有破坏性操作均要求二次确认。'
-print('PASS Misc source integration: 2 startup-gated explicit installers; 1 dylib; MRC scoped; install scripts unchanged; v47 saved-only restart; Kayoko moved to dedicated root category; battery footer only (not hook/device tests)')
+print('PASS Misc source integration: startup-gated installers; saved-only TouchFlow switch; Kayoko moved to dedicated root; battery and power menu groups checked (not hook/device tests)')
