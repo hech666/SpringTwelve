@@ -8,7 +8,7 @@ S=A/'Sources'
 p=argparse.ArgumentParser();p.add_argument('--emit-fixture',type=Path);args=p.parse_args()
 resources=R/'HaogeSpringTwelvePrefs/Resources'
 root=plistlib.loads((resources/'HaogeSpringTwelveRoot.plist').read_bytes())
-assert len(root['items'])==5 and root['items'][3]=={'cell':'PSLinkCell','label':'区域截图','detail':'Snapper4RootListController'} and root['items'][4]=={'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
+assert len(root['items'])==7 and root['items'][3]=={'cell':'PSLinkCell','label':'区域截图','detail':'Snapper4RootListController'} and root['items'][4]=={'cell':'PSGroupCell','label':'剪贴板管理'} and root['items'][5]=={'cell':'PSLinkCell','label':'Kayoko 剪贴板管理','detail':'HaogeSpringTwelveKayokoPrefsController'} and root['items'][6]=={'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
 misc=plistlib.loads((resources/'HaogeSpringTwelveMisc.plist').read_bytes())['items']
 switches=[x for x in misc if x.get('defaults')=='com.haoge.springtwelve.touchflow']
 assert switches==[{'cell':'PSSwitchCell','label':'启用右侧上滑手势','key':'enabled','defaults':'com.haoge.springtwelve.touchflow','default':False}]

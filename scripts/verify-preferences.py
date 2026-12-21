@@ -83,4 +83,4 @@ for key,label in [('suppressBatteryServiceWarnings','屏蔽部件与维修记录
                   ('suppressActivationPrompt','屏蔽激活提示')]:
     assert [(x['label'],x['default']) for x in misc['items'] if x.get('key')==key] == [(label,False)]
     assert not any(x.get('key')==key for x in hidden['items']), ('guard left in old category',key)
-print(f'Preferences PASS: root=4 original links; Misc adds exactly one independent-domain TouchFlow master switch; per-cell setting counts={counts}; all {len(seen)} unique keys match contract; legacy Misc switch order/defaults retained; battery group is bottom-most with documented footer; plist parse PASS')
+print(f'Preferences PASS: original four links preserved; Kayoko has a dedicated clipboard category with exactly three controls; Misc keeps exactly one independent-domain TouchFlow master switch; per-cell setting counts={counts}; all {len(seen)} unique keys match contract; remaining plist checks PASS')
