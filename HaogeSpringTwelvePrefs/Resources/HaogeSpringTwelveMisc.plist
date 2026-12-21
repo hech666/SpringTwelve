@@ -8,6 +8,20 @@
 	<array>
 		<dict>
 			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>上滑图标打开应用数据</string>
+			<key>key</key>
+			<string>SwipeUpEnabled</string>
+			<key>defaults</key>
+			<string>com.fouadraheb.appdata</string>
+			<key>default</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.fouadraheb.appdata.swipeup-preferences-changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSGroupCell</string>
 		</dict>
 		<dict>

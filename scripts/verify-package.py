@@ -32,17 +32,15 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     assert {x.get('key') for x in kayoko_items if x.get('key')} == {'Enabled', 'MaximumHistoryAmount', 'ActivationMethod'}
     root_page = plistlib.loads((bundle / 'HaogeSpringTwelveRoot.plist').read_bytes())
     assert {'cell':'PSLinkCell', 'label':'剪切板', 'detail':'HaogeSpringTwelveKayokoPrefsController'} in root_page['items']
-    assert {'cell':'PSLinkCell', 'label':'应用数据', 'detail':'ADPreferencesController'} in root_page['items']
     assert root_page['items'][-1] == {'cell':'PSLinkCell', 'label':'杂七杂八', 'detail':'HaogeSpringTwelveMiscListController'}
-    assert not any(x.get('label') == '剪贴板管理' for x in root_page['items'])
+    assert not any(x.get('label') in {'剪贴板管理','应用数据'} for x in root_page['items'])
+    misc_page = plistlib.loads((bundle / 'HaogeSpringTwelveMisc.plist').read_bytes())
+    assert any(x == {'cell':'PSSwitchCell','label':'上滑图标打开应用数据','key':'SwipeUpEnabled','defaults':'com.fouadraheb.appdata','default':True,'PostNotification':'com.fouadraheb.appdata.swipeup-preferences-changed'} for x in misc_page['items'])
     prefs = bundle / 'HaogeSpringTwelvePrefs'
     verify_macho(prefs)
     prefs_binary = prefs.read_bytes()
-    for marker in (b'ADPreferencesController', b'SwipeUpEnabled',
-                   b'com.fouadraheb.appdata', b'ADSelectListTableViewController'):
-        assert marker in prefs_binary, ('AppData settings controller missing from shared bundle', marker)
-    assert '长按快捷菜单'.encode() not in prefs_binary, 'Do not expose the upstream no-op ForceTouch preference'
-    assert (bundle / 'AppData@2x.png').is_file() and (bundle / 'AppData@3x.png').is_file()
+    assert b'ADPreferencesController' not in prefs_binary and b'ADSelectListTableViewController' not in prefs_binary
+    assert not (bundle / 'AppData@2x.png').exists() and not (bundle / 'AppData@3x.png').exists()
     assert not list(root.rglob('AppDataPrefs.bundle')), 'Standalone AppData preference bundle must not be installed'
     for marker in (b'codes.aurora.kayoko.preferences', b'codes.aurora.kayoko.preferences.reload',
                    b'initWithSuiteName:', b'setPersistentDomain:forName:',

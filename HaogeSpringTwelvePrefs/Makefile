@@ -29,16 +29,8 @@ HaogeSpringTwelvePrefs_FILES += ../Addons/HaogeSpringTwelveKayoko/Preferences/Ha
 HaogeSpringTwelvePrefs_CFLAGS += -I../Addons/HaogeSpringTwelveKayoko/Preferences
 $(eval ../Addons/HaogeSpringTwelveKayoko/Preferences/HaogeSpringTwelveKayokoPrefsController.m_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra)
 
-# AppData settings are hosted in the existing collection preference bundle.
-APPDATA_ADDON = ../Addons/HaogeSpringTwelveAppData
-APPDATA_PREF_CLASSES = $(wildcard $(APPDATA_ADDON)/AppDataPrefs/Classes/*.m $(APPDATA_ADDON)/AppDataPrefs/Classes/Cells/*.m $(APPDATA_ADDON)/AppDataPrefs/Classes/Controllers/*.m)
-HaogeSpringTwelvePrefs_FILES += $(APPDATA_ADDON)/AppDataPrefs/ADPreferencesController.m $(APPDATA_ADDON)/AppData/Classes/Helpers/ADSettings.m $(APPDATA_ADDON)/AppData/Classes/Helpers/ADAppearance.m $(APPDATA_ADDON)/AppData/Classes/Helpers/ADHelper.m $(APPDATA_PREF_CLASSES)
-HaogeSpringTwelvePrefs_CFLAGS += -I$(APPDATA_ADDON)/AppData -I$(APPDATA_ADDON)/AppData/Classes/Helpers -I$(APPDATA_ADDON)/AppDataPrefs -I$(APPDATA_ADDON)/AppDataPrefs/Classes -I$(APPDATA_ADDON)/AppDataPrefs/Classes/Cells -I$(APPDATA_ADDON)/AppDataPrefs/Classes/Controllers
-$(foreach source,$(APPDATA_ADDON)/AppDataPrefs/ADPreferencesController.m $(APPDATA_ADDON)/AppData/Classes/Helpers/ADSettings.m $(APPDATA_ADDON)/AppData/Classes/Helpers/ADAppearance.m $(APPDATA_ADDON)/AppData/Classes/Helpers/ADHelper.m $(APPDATA_PREF_CLASSES),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra))
-
 include $(THEOS_MAKE_PATH)/bundle.mk
 
 # The Kayoko controller loads this plist by name from the shared prefs bundle.
 after-HaogeSpringTwelvePrefs-stage::
 	cp ../Addons/HaogeSpringTwelveKayoko/Preferences/Resources/Kayoko.plist $(THEOS_STAGING_DIR)$(HaogeSpringTwelvePrefs_INSTALL_PATH)/HaogeSpringTwelvePrefs.bundle/
-	cp ../Addons/HaogeSpringTwelveAppData/AppDataPrefs/AppData@2x.png ../Addons/HaogeSpringTwelveAppData/AppDataPrefs/AppData@3x.png $(THEOS_STAGING_DIR)$(HaogeSpringTwelvePrefs_INSTALL_PATH)/HaogeSpringTwelvePrefs.bundle/

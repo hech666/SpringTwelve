@@ -1,5 +1,14 @@
 #import "ADDataViewController.h"
 
+static void ADAppDataSwipeUpDarwinNotification(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
+    (void)center;
+    (void)observer;
+    (void)name;
+    (void)object;
+    (void)userInfo;
+    [[NSNotificationCenter defaultCenter] postNotificationName:kAppDataSwipeUpPreferencesChangedNotification object:nil];
+}
+
 %group SHARED_HOOKS
 
 #pragma mark - Swipe Up on Icon
@@ -171,6 +180,7 @@
 
 
 %ctor {
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, ADAppDataSwipeUpDarwinNotification, (__bridge CFStringRef)kAppDataSwipeUpPreferencesChangedNotification, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
     %init(SHARED_HOOKS);
     
     if (@available(iOS 13, *)) {

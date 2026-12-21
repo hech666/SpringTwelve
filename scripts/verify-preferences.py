@@ -7,8 +7,8 @@ resources = Path(sys.argv[1]) if len(sys.argv) > 1 else project/'HaogeSpringTwel
 contract = json.loads((project/'scripts/preferences-contract.json').read_text())
 root = plistlib.loads((resources/'HaogeSpringTwelveRoot.plist').read_bytes())
 pages = [('Phone','电话设置'),('DisableHide','禁用和隐藏'),('General','常规设置'),('Misc','杂七杂八')]
-assert len(root['items']) == 7
-# Existing Settings Collection pages are preserved; clipboard and AppData are direct root links.
+assert len(root['items']) == 6
+# Existing primary pages plus screenshot/clipboard/misc are preserved; AppData has one Misc toggle.
 # The original 39 primary-domain keys remain unchanged; TouchFlow is separate.
 seen = {}
 touchflow_items = []
@@ -33,8 +33,7 @@ for link,(name,title) in zip(root['items'][:3], pages[:3]):
 # The screenshot page and dedicated Kayoko clipboard category belong to the shared preference bundle.
 assert root['items'][3] == {'cell':'PSLinkCell','label':'区域截图','detail':'Snapper4RootListController'}
 assert root['items'][4] == {'cell':'PSLinkCell','label':'剪切板','detail':'HaogeSpringTwelveKayokoPrefsController'}
-assert root['items'][5] == {'cell':'PSLinkCell','label':'应用数据','detail':'ADPreferencesController'}
-assert root['items'][6] == {'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
+assert root['items'][5] == {'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
 kayoko = plistlib.loads((project/'Addons/HaogeSpringTwelveKayoko/Preferences/Resources/Kayoko.plist').read_bytes())
 kayoko_keys = [item.get('key') for item in kayoko['items'] if 'key' in item]
 assert kayoko_keys == ['Enabled', 'MaximumHistoryAmount', 'ActivationMethod'], kayoko_keys
@@ -46,6 +45,9 @@ assert page['title'] == title
 values=[d for d in page['items'] if 'key' in d]
 assert values
 for item in values:
+    if item.get('defaults') == 'com.fouadraheb.appdata':
+        assert item == {'cell':'PSSwitchCell', 'label':'上滑图标打开应用数据', 'key':'SwipeUpEnabled', 'defaults':'com.fouadraheb.appdata', 'default':True, 'PostNotification':'com.fouadraheb.appdata.swipeup-preferences-changed'}
+        continue
     if item.get('defaults') == 'com.haoge.springtwelve.touchflow':
         assert item == {'cell':'PSSwitchCell', 'label':'启用右侧上滑手势', 'key':'enabled', 'defaults':'com.haoge.springtwelve.touchflow', 'default':False}
         touchflow_items.append(item); continue
@@ -62,7 +64,8 @@ for path in resources.glob('*.plist'):
     plistlib.loads(path.read_bytes())
 misc = plistlib.loads((resources/'HaogeSpringTwelveMisc.plist').read_bytes())
 assert len(touchflow_items) == 1
-assert [(x['key'], x['label']) for x in misc['items'] if 'key' in x and x.get('defaults') != 'com.haoge.springtwelve.touchflow'] == [
+assert [(x.get('key'), x.get('label'), x.get('defaults')) for x in misc['items'] if x.get('defaults') == 'com.fouadraheb.appdata'] == [('SwipeUpEnabled', '上滑图标打开应用数据', 'com.fouadraheb.appdata')]
+assert [(x['key'], x['label']) for x in misc['items'] if 'key' in x and x.get('defaults') not in {'com.haoge.springtwelve.touchflow','com.fouadraheb.appdata'}] == [
     ('ios27StatusBarEnabled', 'iOS27 状态栏'),
     ('motionX120HzRecordingEnabled', '120hz加120hz 录屏'),
     ('weTypeVoiceNoJump', '微信输入法语音免跳转'),
@@ -89,4 +92,4 @@ for key,label in [('suppressBatteryServiceWarnings','屏蔽部件与维修记录
                   ('suppressActivationPrompt','屏蔽激活提示')]:
     assert [(x['label'],x['default']) for x in misc['items'] if x.get('key')==key] == [(label,False)]
     assert not any(x.get('key')==key for x in hidden['items']), ('guard left in old category',key)
-print(f'Preferences PASS: original four links preserved; Kayoko has a dedicated clipboard category with exactly three controls; Misc keeps exactly one independent-domain TouchFlow master switch; per-cell setting counts={counts}; all {len(seen)} unique keys match contract; remaining plist checks PASS')
+print(f'Preferences PASS: AppData has exactly one independent-domain Misc switch; Kayoko has exactly three controls; per-cell setting counts={counts}; all {len(seen)} unique collection keys match contract; remaining plist checks PASS')

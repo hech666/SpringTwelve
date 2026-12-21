@@ -50,14 +50,6 @@
 			<key>cell</key>
 			<string>PSLinkCell</string>
 			<key>label</key>
-			<string>应用数据</string>
-			<key>detail</key>
-			<string>ADPreferencesController</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkCell</string>
-			<key>label</key>
 			<string>杂七杂八</string>
 			<key>detail</key>
 			<string>HaogeSpringTwelveMiscListController</string>
