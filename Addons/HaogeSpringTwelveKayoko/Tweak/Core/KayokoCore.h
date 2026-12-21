@@ -11,15 +11,15 @@
 
 static CGFloat const kHeight = 420;
 
-KayokoView* kayokoView;
+static KayokoView* kayokoView;
 
-NSUserDefaults* preferences;
-BOOL pfEnabled;
+static NSUserDefaults* preferences;
+static BOOL pfEnabled;
 
-NSUInteger pfMaximumHistoryAmount;
-BOOL pfSaveText;
-BOOL pfSaveImages;
-BOOL pfAutomaticallyPaste;
+static NSUInteger pfMaximumHistoryAmount;
+static BOOL pfSaveText;
+static BOOL pfSaveImages;
+static BOOL pfAutomaticallyPaste;
 
 @interface UIStatusBarWindow  : UIWindow
 @end

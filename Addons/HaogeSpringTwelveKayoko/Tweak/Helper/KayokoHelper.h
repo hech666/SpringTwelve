@@ -7,13 +7,13 @@
 
 #import <UIKit/UIKit.h>
 
-BOOL shouldShowCustomSuggestions = NO;
-BOOL applicationIsInForeground = YES;
+static BOOL shouldShowCustomSuggestions = NO;
+static BOOL applicationIsInForeground = YES;
 
-NSUserDefaults* preferences;
-BOOL pfEnabled;
-NSUInteger pfActivationMethod;
-BOOL pfAutomaticallyPaste;
+static NSUserDefaults* preferences;
+static BOOL pfEnabled;
+static NSUInteger pfActivationMethod;
+static BOOL pfAutomaticallyPaste;
 
 @interface TIKeyboardCandidate : NSObject
 @end
