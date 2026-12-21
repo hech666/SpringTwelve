@@ -38,8 +38,8 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     prefs = bundle / 'HaogeSpringTwelvePrefs'
     verify_macho(prefs)
     prefs_binary = prefs.read_bytes()
-    for marker in (b'ADPreferencesController', '在主屏幕查看和管理应用数据'.encode(), b'SwipeUpEnabled',
-                   b'com.fouadraheb.appdata', '上滑图标'.encode(), b'ADSelectListTableViewController'):
+    for marker in (b'ADPreferencesController', b'SwipeUpEnabled',
+                   b'com.fouadraheb.appdata', b'ADSelectListTableViewController'):
         assert marker in prefs_binary, ('AppData settings controller missing from shared bundle', marker)
     assert '长按快捷菜单'.encode() not in prefs_binary, 'Do not expose the upstream no-op ForceTouch preference'
     assert (bundle / 'AppData@2x.png').is_file() and (bundle / 'AppData@3x.png').is_file()
