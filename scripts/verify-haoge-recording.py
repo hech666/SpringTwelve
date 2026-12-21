@@ -33,7 +33,7 @@ paths=(R/'Sources/HaogeSpringTwelvePaths.h').read_text()
 assert 'com.axs.springtwelve.plist' in paths and 'com.haoge.springtwelve.plist' in paths
 assert 'AxsSpringTwelve-' in (R/'Hooks/HaogeRecordings.xm').read_text() # legacy audio filename read-only compatibility
 control=(R/'control').read_text()
-assert 'Package: com.haoge.springtwelve' in control and 'Conflicts: com.axs.springtwelve' in control
+assert 'Package: com.haoge.springtwelve' in control and 'Conflicts: codes.aurora.kayoko' in control and 'dev.traurige.kayoko' in control and 'com.axs.springtwelve' in control
 assert not any('AxsCallRecorder' in p.name for p in R.rglob('*'))
 print('PASS exact renamed standalone4 engine/control hashes and pinned LAME source')
 print('PASS one tweak dylib target, shared prefs, five default-OFF recording switches, Haoge names')
