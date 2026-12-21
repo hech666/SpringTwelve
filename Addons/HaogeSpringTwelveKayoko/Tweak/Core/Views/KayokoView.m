@@ -269,7 +269,8 @@
 	[clearAlert addAction:yesAction];
 	[clearAlert addAction:noAction];
 
-	[[[[UIApplication sharedApplication] keyWindow] rootViewController] presentViewController:clearAlert animated:YES completion:nil];
+    UIViewController *presenter = self.window.rootViewController;
+    if (presenter) [presenter presentViewController:clearAlert animated:YES completion:nil];
 
     [self triggerHapticFeedbackWithStyle:UIImpactFeedbackStyleHeavy];
 }
