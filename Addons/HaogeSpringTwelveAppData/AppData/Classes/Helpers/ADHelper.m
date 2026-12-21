@@ -6,6 +6,7 @@
 //
 
 #import "ADHelper.h"
+#import "../../Headers.h"
 #if __has_include(<rootless.h>)
 #import <rootless.h>
 #else

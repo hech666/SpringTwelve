@@ -19,7 +19,7 @@ filter_path=A/'layout/Library/MobileSubstrate/DynamicLibraries/AppData.plist'
 assert plistlib.loads(filter_path.read_bytes()) == {'Filter':{'Bundles':['com.apple.springboard']}}
 res=A/'layout/Library/Application Support/AppData/Resources.bundle'
 assert res.is_dir() and len(list(res.iterdir())) >= 20
-assert 'ADPreferencesController.m' in prefs and 'ADSettings.m' in prefs and 'ADAppearance.m' in prefs
+assert 'ADPreferencesController.m' in prefs and 'ADSettings.m' in prefs and 'ADAppearance.m' in prefs and 'ADHelper.m' in prefs
 assert 'APPDATA_PREF_CLASSES' in prefs and 'AppData@2x.png' in prefs and 'AppData@3x.png' in prefs
 assert 'after-AppData-stage::' in make and 'Resources.bundle' in make
 controller=(A/'AppDataPrefs/ADPreferencesController.m').read_text()

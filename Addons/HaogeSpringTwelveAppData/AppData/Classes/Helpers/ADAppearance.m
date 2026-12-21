@@ -6,6 +6,9 @@
 //
 
 #import "ADAppearance.h"
+#import "ADSettings.h"
+#import "ADHelper.h"
+#import "../../Headers.h"
 
 @interface ADAppearance ()
 @property (nonatomic, assign) ADAppearanceStyle currentStyle;
@@ -106,7 +109,10 @@
     if (@available(iOS 13.0, *)) {
         activityIndicatorView = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
     } else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
         activityIndicatorView = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
+#pragma clang diagnostic pop
     }
     activityIndicatorView.color = [self secondaryTextColor];
     return activityIndicatorView;
