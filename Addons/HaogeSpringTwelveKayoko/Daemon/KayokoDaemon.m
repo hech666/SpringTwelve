@@ -40,7 +40,7 @@
  */
 int main(int argc, char** argv, char** envp) {
     @autoreleasepool {
-	[[KayokoDaemon alloc] init];
+	(void)[[KayokoDaemon alloc] init];
 	[[NSRunLoop currentRunLoop] run];
     }
 	return 0;
