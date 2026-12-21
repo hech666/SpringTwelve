@@ -33,7 +33,8 @@ $(foreach source,$(wildcard Sources/HaogeSpringTwelveBattery*.m),$(eval $(source
 HaogeSpringTwelve_FRAMEWORKS = UIKit QuartzCore CoreGraphics CoreFoundation Foundation AVFoundation CoreTelephony Contacts CallKit CoreMedia Photos Accelerate Security WebKit AudioToolbox CoreImage NaturalLanguage
 HaogeSpringTwelve_LIBRARIES = substrate
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
-  HaogeSpringTwelve_LIBRARIES += roothide sandy
+  HaogeSpringTwelve_LIBRARIES += roothide
+  HaogeSpringTwelve_LDFLAGS += -L$(THEOS_PROJECT_DIR)/Addons/HaogeSpringTwelveKayoko/lib -lsandy
 endif
 
 # TouchFlow remains a source addon inside the existing dylib, not a second package.
