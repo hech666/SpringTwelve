@@ -8,7 +8,6 @@
 #import "KayokoHelper.h"
 #import "KayokoAppTouchPolicy.h"
 #import <substrate.h>
-#import <os/log.h>
 #import <libSandy.h>
 #import "../../Manager/PasteboardManager.h"
 #import "../../Manager/PasteboardItem.h"
@@ -19,7 +18,6 @@
 
 static void load_preferences(void);
 static void kayoko_helper_install_activation_hooks(void);
-static void kayoko_helper_start_runtime(void);
 static NSUInteger kayokoPasteRequestSerial;
 static NSUInteger kayokoFocusGeneration;
 // Main-thread state only; never use a Darwin visibility hint to reject App touches.
@@ -318,20 +316,10 @@ static void load_preferences(void) {
     NSString *path = @"/var/mobile/Library/Preferences/codes.aurora.kayoko.preferences.plist";
 #endif
     NSDictionary *snapshot = [NSDictionary dictionaryWithContentsOfFile:path];
-    id enabled = snapshot[kPreferenceKeyEnabled];
-    if (![enabled respondsToSelector:@selector(boolValue)])
-        enabled = [preferences objectForKey:kPreferenceKeyEnabled];
-    if (![enabled respondsToSelector:@selector(boolValue)]) {
-        pfEnabled = NO;
-        return;
-    }
-    id activation = snapshot[kPreferenceKeyActivationMethod];
-    if (![activation respondsToSelector:@selector(unsignedIntegerValue)])
-        activation = [preferences objectForKey:kPreferenceKeyActivationMethod];
-    id automatic = snapshot[kPreferenceKeyAutomaticallyPaste];
-    if (![automatic respondsToSelector:@selector(boolValue)])
-        automatic = [preferences objectForKey:kPreferenceKeyAutomaticallyPaste];
-    pfEnabled = [enabled respondsToSelector:@selector(boolValue)] ? [enabled boolValue] : NO;
+    id enabled = snapshot ? snapshot[kPreferenceKeyEnabled] : [preferences objectForKey:kPreferenceKeyEnabled];
+    id activation = snapshot ? snapshot[kPreferenceKeyActivationMethod] : [preferences objectForKey:kPreferenceKeyActivationMethod];
+    id automatic = snapshot ? snapshot[kPreferenceKeyAutomaticallyPaste] : [preferences objectForKey:kPreferenceKeyAutomaticallyPaste];
+    pfEnabled = [enabled respondsToSelector:@selector(boolValue)] ? [enabled boolValue] : kPreferenceKeyEnabledDefaultValue;
     pfActivationMethod = [activation respondsToSelector:@selector(unsignedIntegerValue)] ? [activation unsignedIntegerValue] : kPreferenceKeyActivationMethodDefaultValue;
     if (pfActivationMethod != kActivationMethodDictationKey) pfActivationMethod = kActivationMethodPredictionBar;
     pfAutomaticallyPaste = [automatic respondsToSelector:@selector(boolValue)] ? [automatic boolValue] : kPreferenceKeyAutomaticallyPasteDefaultValue;
@@ -340,8 +328,7 @@ static void load_preferences(void) {
 static void kayoko_helper_preferences_changed(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef info) {
     dispatch_async(dispatch_get_main_queue(), ^{
         load_preferences();
-        if (pfEnabled) kayoko_helper_start_runtime();
-        else kayoko_helper_reset_panel_state();
+        kayoko_helper_install_activation_hooks();
     });
 }
 
@@ -349,39 +336,15 @@ static BOOL kayoko_helper_prediction_installed;
 static BOOL kayoko_helper_legacy_key_installed;
 static void kayoko_helper_install_activation_hooks(void) {
     if (pfEnabled && pfActivationMethod == kActivationMethodPredictionBar && !kayoko_helper_prediction_installed) {
-        Class autocorrection = objc_getClass("UIKeyboardAutocorrectionController");
-        Class prediction = objc_getClass("UIPredictionViewController");
-        Class layout = objc_getClass("UIKeyboardLayoutStar");
-        SEL setList;
-        if (@available(iOS 15.0, *)) setList = @selector(setAutocorrectionList:);
-        else setList = @selector(setTextSuggestionList:);
-        SEL visibility = @selector(isVisibleForInputDelegate:inputViews:);
-        SEL selection = @selector(predictionView:didSelectCandidate:);
-        if (autocorrection && prediction && layout &&
-            class_getInstanceMethod(autocorrection, setList) &&
-            class_getInstanceMethod(prediction, visibility) &&
-            class_getInstanceMethod(layout, @selector(setKeyplaneName:)) &&
-            class_getInstanceMethod(prediction, selection)) {
-            if (@available(iOS 15.0, *)) {
-                MSHookMessageEx(autocorrection, setList,
-                    (IMP)&override_UIKeyboardAutocorrectionController_setAutocorrectionList,
-                    (IMP *)&orig_UIKeyboardAutocorrectionController_setAutocorrectionList);
-            } else {
-                MSHookMessageEx(autocorrection, setList,
-                    (IMP)&override_UIKeyboardAutocorrectionController_setTextSuggestionList,
-                    (IMP *)&orig_UIKeyboardAutocorrectionController_setTextSuggestionList);
-            }
-            MSHookMessageEx(prediction, visibility,
-                (IMP)&override_UIPredictionViewController_isVisibleForInputDelegate_inputViews,
-                (IMP *)&kayoko_helper_original_prediction_visibility);
-            MSHookMessageEx(layout, @selector(setKeyplaneName:),
-                (IMP)&override_UIKeyboardLayoutStar_setKeyplaneName,
-                (IMP *)&orig_UIKeyboardLayoutStar_setKeyplaneName);
-            MSHookMessageEx(prediction, selection,
-                (IMP)&override_UIPredictionViewController_predictionView_didSelectCandidate,
-                (IMP *)&orig_UIPredictionViewController_predictionView_didSelectCandidate);
-            kayoko_helper_prediction_installed = YES;
+        if (@available(iOS 15.0, *)) {
+            MSHookMessageEx(objc_getClass("UIKeyboardAutocorrectionController"), @selector(setAutocorrectionList:), (IMP)&override_UIKeyboardAutocorrectionController_setAutocorrectionList, (IMP *)&orig_UIKeyboardAutocorrectionController_setAutocorrectionList);
+        } else {
+            MSHookMessageEx(objc_getClass("UIKeyboardAutocorrectionController"), @selector(setTextSuggestionList:), (IMP)&override_UIKeyboardAutocorrectionController_setTextSuggestionList, (IMP *)&orig_UIKeyboardAutocorrectionController_setTextSuggestionList);
         }
+        MSHookMessageEx(objc_getClass("UIPredictionViewController"), @selector(isVisibleForInputDelegate:inputViews:), (IMP)&override_UIPredictionViewController_isVisibleForInputDelegate_inputViews, (IMP *)&kayoko_helper_original_prediction_visibility);
+        MSHookMessageEx(objc_getClass("UIKeyboardLayoutStar"), @selector(setKeyplaneName:), (IMP)&override_UIKeyboardLayoutStar_setKeyplaneName, (IMP *)&orig_UIKeyboardLayoutStar_setKeyplaneName);
+        MSHookMessageEx(objc_getClass("UIPredictionViewController"), @selector(predictionView:didSelectCandidate:), (IMP)&override_UIPredictionViewController_predictionView_didSelectCandidate, (IMP *)&orig_UIPredictionViewController_predictionView_didSelectCandidate);
+        kayoko_helper_prediction_installed = YES;
     }
     if (pfEnabled && pfActivationMethod == kActivationMethodDictationKey) {
         kayoko_dictation_install_hooks();
@@ -392,97 +355,67 @@ static void kayoko_helper_install_activation_hooks(void) {
             kayoko_helper_legacy_key_installed = YES;
         }
     }
-}
 
-static BOOL kayoko_helper_runtime_installed;
-static BOOL kayoko_helper_preferences_observer_installed;
-static NSUInteger kayoko_helper_start_attempts;
-
-static void kayoko_helper_start_runtime(void) {
-    if (!NSThread.isMainThread) {
-        dispatch_async(dispatch_get_main_queue(), ^{ kayoko_helper_start_runtime(); });
-        return;
-    }
-    if (!pfEnabled || kayoko_helper_runtime_installed) return;
-
-    Class window = objc_getClass("UIWindow");
-    Class keyboardLayout = objc_getClass("UIKeyboardLayoutStar");
-    Class keyboard = objc_getClass("UIKeyboardImpl");
-    SEL hitTest = @selector(hitTest:withEvent:);
-    SEL didMove = @selector(didMoveToWindow);
-    SEL didBecomeActive = @selector(applicationDidBecomeActive:);
-    SEL willResignActive = @selector(applicationWillResignActive:);
-    if (!window || !keyboardLayout || !keyboard ||
-        !class_getInstanceMethod(window, hitTest) ||
-        !class_getInstanceMethod(keyboardLayout, didMove) ||
-        !class_getInstanceMethod(keyboard, didBecomeActive) ||
-        !class_getInstanceMethod(keyboard, willResignActive)) {
-        if (kayoko_helper_start_attempts++ < 30) {
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
-                dispatch_get_main_queue(), ^{ kayoko_helper_start_runtime(); });
-        }
-        return;
-    }
-
-    kayoko_helper_install_activation_hooks();
-    MSHookMessageEx(window, hitTest, (IMP)&override_UIWindow_hitTest, (IMP *)&orig_UIWindow_hitTest);
-    MSHookMessageEx(keyboardLayout, didMove, (IMP)&override_UIKeyboardLayoutStar_didMoveToWindow,
-        (IMP *)&orig_UIKeyboardLayoutStar_didMoveToWindow);
-    MSHookMessageEx(keyboard, didBecomeActive, (IMP)&override_UIKeyboardImpl_applicationDidBecomeActive,
-        (IMP *)&orig_UIKeyboardImpl_applicationDidBecomeActive);
-    MSHookMessageEx(keyboard, willResignActive, (IMP)&override_UIKeyboardImpl_applicationWillResignActive,
-        (IMP *)&orig_UIKeyboardImpl_applicationWillResignActive);
-
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
-        kayoko_helper_panel_did_show, (CFStringRef)kNotificationKeyPanelDidShow, NULL,
-        CFNotificationSuspensionBehaviorDeliverImmediately);
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
-        kayoko_helper_panel_did_hide, (CFStringRef)kNotificationKeyPanelDidHide, NULL,
-        CFNotificationSuspensionBehaviorDeliverImmediately);
-    [[PasteboardManager sharedInstance] reloadHistoryAsync];
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
-        kayoko_helper_history_changed, (CFStringRef)kNotificationKeyCoreReload, NULL,
-        CFNotificationSuspensionBehaviorDeliverImmediately);
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
-        kayoko_helper_paste_requested, (CFStringRef)kNotificationKeyHelperPaste, NULL,
-        (CFNotificationSuspensionBehavior)kNilOptions);
-    kayoko_helper_runtime_installed = YES;
-    os_log(os_log_create("codes.aurora.kayoko", "helper"),
-        "KayokoHelperRuntime installed activation=%{public}lu",
-        (unsigned long)pfActivationMethod);
 }
 
 #pragma mark - Constructor
 
-__attribute((constructor)) static void kayoko_helper_initialize() {
-    // Keep the upstream helper's SpringBoard support for system-keyboard cases.
+/**
+ * Initializes the helper.
+ *
+ * First it loads the preferences and continues if Kayoko is enabled.
+ * Secondly it checks if the helper should run in the injected process.
+ * Finally it sets up the hooks.
+ */
+__attribute((constructor)) static void initialize() {
     load_preferences();
-    if (![NSProcessInfo processInfo]) return;
 
-    NSString *processName = NSProcessInfo.processInfo.processName;
-    BOOL isSpringBoard = [processName isEqualToString:@"SpringBoard"];
-    NSArray *args = NSProcessInfo.processInfo.arguments;
-    NSString *executablePath = args.count ? args[0] : nil;
-    NSString *executableName = executablePath.lastPathComponent ?: @"";
-    BOOL isApplication = executablePath.length > 0 &&
-        ([executablePath rangeOfString:@"/Application/"].location != NSNotFound ||
-         [executablePath rangeOfString:@"/Applications/"].location != NSNotFound);
-    BOOL isFileProvider = [executableName.lowercaseString rangeOfString:@"fileprovider"].location != NSNotFound;
-    BOOL skip = [executableName isEqualToString:@"AdSheet"] ||
-                [executableName isEqualToString:@"CoreAuthUI"] ||
-                [executableName isEqualToString:@"InCallService"] ||
-                [executableName isEqualToString:@"MessagesNotificationViewService"] ||
-                [executablePath rangeOfString:@".appex/"].location != NSNotFound;
-    BOOL shouldLoad = isSpringBoard || (isApplication && !isFileProvider && !skip);
-    os_log(os_log_create("codes.aurora.kayoko", "helper"),
-        "KayokoHelperStartup allowed=%{public}d enabled=%{public}d", shouldLoad, pfEnabled);
-    if (!shouldLoad) return;
-
-    if (!kayoko_helper_preferences_observer_installed) {
-        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
-            kayoko_helper_preferences_changed, (CFStringRef)kNotificationKeyPreferencesReload,
-            NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
-        kayoko_helper_preferences_observer_installed = YES;
+    if (![NSProcessInfo processInfo]) {
+        return;
     }
-    if (pfEnabled) kayoko_helper_start_runtime();
+
+    NSString* processName = [[NSProcessInfo processInfo] processName];
+    BOOL isSpringBoard = [@"SpringBoard" isEqualToString:processName];
+
+    BOOL shouldLoad = NO;
+    NSArray* args = [[objc_getClass("NSProcessInfo") processInfo] arguments];
+    NSUInteger count = [args count];
+    if (count != 0) {
+        NSString* executablePath = args[0];
+        if (executablePath) {
+            NSString* processName = [executablePath lastPathComponent];
+            BOOL isApplication = [executablePath rangeOfString:@"/Application/"].location != NSNotFound || [executablePath rangeOfString:@"/Applications/"].location != NSNotFound;
+            BOOL isFileProvider = [[processName lowercaseString] rangeOfString:@"fileprovider"].location != NSNotFound;
+            BOOL skip = [processName isEqualToString:@"AdSheet"] ||
+                        [processName isEqualToString:@"CoreAuthUI"] ||
+                        [processName isEqualToString:@"InCallService"] ||
+                        [processName isEqualToString:@"MessagesNotificationViewService"] ||
+                        [executablePath rangeOfString:@".appex/"].location != NSNotFound;
+            if ((!isFileProvider && isApplication && !skip) || isSpringBoard) {
+                shouldLoad = YES;
+            }
+        }
+    }
+
+	if (!shouldLoad) {
+        return;
+    }
+
+    kayoko_helper_install_activation_hooks();
+
+    Class helperWindowClass = objc_getClass("UIWindow");
+    if (helperWindowClass && class_getInstanceMethod(helperWindowClass, @selector(hitTest:withEvent:))) {
+        MSHookMessageEx(helperWindowClass, @selector(hitTest:withEvent:), (IMP)&override_UIWindow_hitTest, (IMP *)&orig_UIWindow_hitTest);
+    }
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, kayoko_helper_panel_did_show, (CFStringRef)kNotificationKeyPanelDidShow, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, kayoko_helper_panel_did_hide, (CFStringRef)kNotificationKeyPanelDidHide, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+
+    MSHookMessageEx(objc_getClass("UIKeyboardLayoutStar"), @selector(didMoveToWindow), (IMP)&override_UIKeyboardLayoutStar_didMoveToWindow, (IMP *)&orig_UIKeyboardLayoutStar_didMoveToWindow);
+    MSHookMessageEx(objc_getClass("UIKeyboardImpl"), @selector(applicationDidBecomeActive:), (IMP)&override_UIKeyboardImpl_applicationDidBecomeActive, (IMP *)&orig_UIKeyboardImpl_applicationDidBecomeActive);
+    MSHookMessageEx(objc_getClass("UIKeyboardImpl"), @selector(applicationWillResignActive:), (IMP)&override_UIKeyboardImpl_applicationWillResignActive, (IMP *)&orig_UIKeyboardImpl_applicationWillResignActive);
+
+    [[PasteboardManager sharedInstance] reloadHistoryAsync];
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, kayoko_helper_history_changed, (CFStringRef)kNotificationKeyCoreReload, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, kayoko_helper_paste_requested, (CFStringRef)kNotificationKeyHelperPaste, NULL, (CFNotificationSuspensionBehavior)kNilOptions);
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, kayoko_helper_preferences_changed, (CFStringRef)kNotificationKeyPreferencesReload, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
 }
