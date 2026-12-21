@@ -43,6 +43,12 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     main_dylib = next(p for p in dylibs if p.name == 'HaogeSpringTwelve.dylib')
     probe_dylib = next(p for p in dylibs if p.name == 'HaogeWeChatDirect.dylib')
     binary = main_dylib.read_bytes()
+    for marker in (b'ApelinLoaded', b'KayokoCoreStartup', b'KayokoStatusBarHook',
+                   b'KayokoHelperStartup', b'KayokoHelperRuntime',
+                   b'UIStatusBarWindow', b'KayokoHistoryDidChangeNotification',
+                   b'codes.aurora.kayoko.core.show', b'codes.aurora.kayoko.preferences.reload',
+                   b'UIKeyboardAutocorrectionController', b'setAutocorrectionList:'):
+        assert marker in binary, ('Kayoko panel wake runtime missing from main dylib', marker)
     for marker in (b'SSCoordinator', b'AxsAIPlugin', b'AxsOCREngine', b'AxsAnnotationViewController', b'AxsLongScreenshotCoordinator', b'AIBaseURL', b'AIAPIKey'):
         assert marker in binary, ('Area Screenshot module missing from main dylib', marker)
     assert not list(root.rglob('HaogeSpringTwelveSnapper.plist'))
@@ -98,6 +104,17 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
                     'com.apple.Preferences', 'com.apple.purplebuddy'],
         'Executables': ['druid', 'pasted', 'SpringBoard', 'backboardd', 'replayd'],
     }
+
+    kayoko_profile = root / 'Library/libSandy/Kayoko.plist'
+    assert kayoko_profile.is_file(), 'Kayoko Sandy profile missing'
+    profile = plistlib.loads(kayoko_profile.read_bytes())
+    assert '*' in profile.get('AllowedProcesses', [])
+    paths = {x.get('path') for x in profile.get('Extensions', []) if x.get('type') == 'file'}
+    assert '/var/mobile/Library/Preferences/codes.aurora.kayoko.preferences.plist' in paths
+    assert '/var/mobile/Library/codes.aurora.kayoko' in paths
+    kayoko_daemon = root / 'usr/libexec/kayokod'
+    verify_macho(kayoko_daemon)
+    assert (root / 'Library/LaunchDaemons/codes.aurora.kayokod.plist').is_file()
 
     helpers = list(root.rglob('HaogeCallRecorderRealtime'))
     assert len(helpers) == 1

@@ -30,16 +30,19 @@
  *
  * @param frame
  */
+static void kayoko_core_ensure_panel(UIStatusBarWindow *window) {
+    if (!window || kayokoView) return;
+    UIScreen *screen = window.screen ?: UIScreen.mainScreen;
+    CGRect panelFrame = KayokoPanelFrame(screen.bounds, kHeight);
+    kayokoView = [[KayokoView alloc] initWithFrame:panelFrame];
+    [kayokoView setAutomaticallyPaste:pfAutomaticallyPaste];
+    [window addSubview:kayokoView];
+}
+
 static id (* orig_UIStatusBarWindow_initWithFrame)(UIStatusBarWindow* self, SEL _cmd, CGRect frame);
 static id override_UIStatusBarWindow_initWithFrame(UIStatusBarWindow* self, SEL _cmd, CGRect frame) {
     UIStatusBarWindow *window = orig_UIStatusBarWindow_initWithFrame(self, _cmd, frame);
-    if (window && !kayokoView) {
-        UIScreen *screen = window.screen ?: UIScreen.mainScreen;
-        CGRect panelFrame = KayokoPanelFrame(screen.bounds, kHeight);
-        kayokoView = [[KayokoView alloc] initWithFrame:panelFrame];
-        [kayokoView setAutomaticallyPaste:pfAutomaticallyPaste];
-        [window addSubview:kayokoView];
-    }
+    if (pfEnabled) kayoko_core_ensure_panel(window);
     return window;
 }
 
@@ -49,6 +52,7 @@ static id override_UIStatusBarWindow_initWithFrame(UIStatusBarWindow* self, SEL 
  * Receives the notification that the pasteboard changed from the daemon and pulls the new changes.
  */
 static void pasteboard_changed() {
+    if (!pfEnabled) return;
     [[PasteboardManager sharedInstance] pullPasteboardChanges];
 }
 
@@ -59,6 +63,7 @@ static void pasteboard_changed() {
 static CFAbsoluteTime squidShowSuppressHideUntil = 0;
 
 static void show_on_main_thread(NSUInteger attempt) {
+    if (!pfEnabled) return;
     if (![NSThread isMainThread]) {
         dispatch_async(dispatch_get_main_queue(), ^{
             show_on_main_thread(attempt);
@@ -83,6 +88,7 @@ static void show_on_main_thread(NSUInteger attempt) {
 }
 
 static void show() {
+    if (!pfEnabled) return;
     show_on_main_thread(0);
 }
 
@@ -264,46 +270,120 @@ static void load_preferences() {
     [kayokoView setAutomaticallyPaste:pfAutomaticallyPaste];
 }
 
+#pragma mark - Runtime startup
+
+static BOOL kayokoCoreRuntimeObserversInstalled;
+static BOOL kayokoCorePreferencesObserverInstalled;
+static BOOL kayokoCoreStatusBarHookInstalled;
+static NSUInteger kayokoCoreHookInstallAttempts;
+
+static void kayoko_core_install_runtime(void);
+
+static void kayoko_core_preferences_changed(CFNotificationCenterRef center, void *observer,
+        CFStringRef name, const void *object, CFDictionaryRef info) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        load_preferences();
+        if (pfEnabled) {
+            kayoko_core_install_runtime();
+        } else if (kayokoView && !kayokoView.hidden) {
+            [kayokoView hide];
+        }
+    });
+}
+
+static void kayoko_core_install_runtime(void) {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ kayoko_core_install_runtime(); });
+        return;
+    }
+    if (!kayokoCorePreferencesObserverInstalled) {
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
+            kayoko_core_preferences_changed, (CFStringRef)kNotificationKeyPreferencesReload,
+            NULL, (CFNotificationSuspensionBehavior)kNilOptions);
+        kayokoCorePreferencesObserverInstalled = YES;
+    }
+    if (!pfEnabled) return;
+
+    if (!kayokoCoreRuntimeObserversInstalled) {
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
+            (CFNotificationCallback)pasteboard_changed, (CFStringRef)kNotificationKeyObserverPasteboardChanged,
+            NULL, (CFNotificationSuspensionBehavior)kNilOptions);
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
+            (CFNotificationCallback)show, (CFStringRef)kNotificationKeyCoreShow,
+            NULL, (CFNotificationSuspensionBehavior)kNilOptions);
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
+            (CFNotificationCallback)show, (CFStringRef)kNotificationKeyLegacyCoreShow,
+            NULL, (CFNotificationSuspensionBehavior)kNilOptions);
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
+            (CFNotificationCallback)hide, (CFStringRef)kNotificationKeyCoreHide,
+            NULL, (CFNotificationSuspensionBehavior)kNilOptions);
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
+            (CFNotificationCallback)hide_outside, (CFStringRef)kNotificationKeyCoreHideOutside,
+            NULL, (CFNotificationSuspensionBehavior)kNilOptions);
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
+            (CFNotificationCallback)hide, (CFStringRef)kNotificationKeyLegacyCoreHide,
+            NULL, (CFNotificationSuspensionBehavior)kNilOptions);
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
+            (CFNotificationCallback)reload, (CFStringRef)kNotificationKeyCoreReload,
+            NULL, (CFNotificationSuspensionBehavior)kNilOptions);
+        [[NSNotificationCenter defaultCenter] addObserverForName:KayokoHistoryDidChangeNotification
+            object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) {
+                if (kayokoView && !kayokoView.hidden) [kayokoView reload];
+            }];
+        install_tap_outside_to_dismiss_hooks();
+        kayokoCoreRuntimeObserversInstalled = YES;
+    }
+
+    Class statusBarWindowClass = objc_getClass("UIStatusBarWindow");
+    SEL initSelector = @selector(initWithFrame:);
+    if (!kayokoCoreStatusBarHookInstalled && statusBarWindowClass &&
+        class_getInstanceMethod(statusBarWindowClass, initSelector)) {
+        MSHookMessageEx(statusBarWindowClass, initSelector,
+            (IMP)&override_UIStatusBarWindow_initWithFrame,
+            (IMP *)&orig_UIStatusBarWindow_initWithFrame);
+        kayokoCoreStatusBarHookInstalled = orig_UIStatusBarWindow_initWithFrame != NULL;
+        os_log(os_log_create("codes.aurora.kayoko", "apelin"),
+            "KayokoStatusBarHook installed=%{public}d", kayokoCoreStatusBarHookInstalled);
+    }
+
+    if (kayokoCoreStatusBarHookInstalled) {
+        for (UIWindow *window in UIApplication.sharedApplication.windows) {
+            if ([window isKindOfClass:statusBarWindowClass]) {
+                kayoko_core_ensure_panel((UIStatusBarWindow *)window);
+                break;
+            }
+        }
+        install_squid_compatibility_hook(0);
+    } else if (kayokoCoreHookInstallAttempts++ < 30) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
+            dispatch_get_main_queue(), ^{ kayoko_core_install_runtime(); });
+    }
+}
+
+static void kayoko_core_start_on_main(void) {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ kayoko_core_start_on_main(); });
+        return;
+    }
+    load_preferences();
+    os_log(os_log_create("codes.aurora.kayoko", "apelin"),
+        "KayokoCoreStartup enabled=%{public}d", pfEnabled);
+    kayoko_core_install_runtime();
+}
+
 #pragma mark - Constructor
 
-/**
- * Initializes the core.
- *
- * First it loads the preferences and continues if Kayoko is enabled.
- * Secondly it sets up the hooks.
- * Finally it registers the notification callbacks.
- */
 __attribute((constructor)) static void kayoko_core_initialize() {
-    // The collection tweak is injected into SpringBoard and UIKit apps. The
-    // history panel belongs only to SpringBoard; never install these hooks in
-    // ordinary applications (the Helper module owns their app-side hooks).
+    // The collection dylib is present in many processes; only SpringBoard owns
+    // the status-bar window that hosts the clipboard panel.
     NSString *processName = NSProcessInfo.processInfo.processName;
     if (![processName isEqualToString:@"SpringBoard"] ||
         ![[NSBundle mainBundle].bundleIdentifier isEqualToString:@"com.apple.springboard"]) return;
 
     os_log_t apelinLog = os_log_create("codes.aurora.kayoko", "apelin");
     os_log(apelinLog, "ApelinLoaded %{public}s", APELIN_BUILD_ID);
-
-    load_preferences();
-
-    if (!pfEnabled) {
-        return;
-    }
-
-    MSHookMessageEx(objc_getClass("UIStatusBarWindow"), @selector(initWithFrame:), (IMP)&override_UIStatusBarWindow_initWithFrame, (IMP *)&orig_UIStatusBarWindow_initWithFrame);
-
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, (CFNotificationCallback)pasteboard_changed, (CFStringRef)kNotificationKeyObserverPasteboardChanged, NULL, (CFNotificationSuspensionBehavior)kNilOptions);
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, (CFNotificationCallback)show, (CFStringRef)kNotificationKeyCoreShow, NULL, (CFNotificationSuspensionBehavior)kNilOptions);
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, (CFNotificationCallback)show, (CFStringRef)kNotificationKeyLegacyCoreShow, NULL, (CFNotificationSuspensionBehavior)kNilOptions);
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, (CFNotificationCallback)hide, (CFStringRef)kNotificationKeyCoreHide, NULL, (CFNotificationSuspensionBehavior)kNilOptions);
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, (CFNotificationCallback)hide_outside, (CFStringRef)kNotificationKeyCoreHideOutside, NULL, (CFNotificationSuspensionBehavior)kNilOptions);
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, (CFNotificationCallback)hide, (CFStringRef)kNotificationKeyLegacyCoreHide, NULL, (CFNotificationSuspensionBehavior)kNilOptions);
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, (CFNotificationCallback)reload, (CFStringRef)kNotificationKeyCoreReload, NULL, (CFNotificationSuspensionBehavior)kNilOptions);
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, (CFNotificationCallback)load_preferences, (CFStringRef)kNotificationKeyPreferencesReload, NULL, (CFNotificationSuspensionBehavior)kNilOptions);
-
-    [[NSNotificationCenter defaultCenter] addObserverForName:KayokoHistoryDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-        if (kayokoView && !kayokoView.hidden) [kayokoView reload];
-    }];
-    install_tap_outside_to_dismiss_hooks();
-    install_squid_compatibility_hook(0);
+    // dyld constructors are not guaranteed to execute on UIKit's main thread.
+    // Defer setup as a whole so an async defaults read cannot make us return
+    // before installing the status-bar hook and the wake-notification observer.
+    dispatch_async(dispatch_get_main_queue(), ^{ kayoko_core_start_on_main(); });
 }
