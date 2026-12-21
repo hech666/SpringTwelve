@@ -347,10 +347,13 @@ static void kayoko_core_install_runtime(void) {
     }
 
     if (kayokoCoreStatusBarHookInstalled) {
-        for (UIWindow *window in UIApplication.sharedApplication.windows) {
-            if ([window isKindOfClass:statusBarWindowClass]) {
-                kayoko_core_ensure_panel((UIStatusBarWindow *)window);
-                break;
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if (![scene isKindOfClass:UIWindowScene.class]) continue;
+            for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+                if ([window isKindOfClass:statusBarWindowClass]) {
+                    kayoko_core_ensure_panel((UIStatusBarWindow *)window);
+                    break;
+                }
             }
         }
         install_squid_compatibility_hook(0);
