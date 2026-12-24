@@ -31,7 +31,7 @@ for selector in ['systemRecording','setPreferredFrameRateRange:','RPMovieWriter'
 mk=(R/'Makefile').read_text()
 assert 'Sources/HaogeSpringTwelveMotionX.mm_CFLAGS += -fno-objc-arc' in mk
 assert 'CoreMedia' in mk and 'HaogeSpringTwelve_LIBRARIES = substrate' in mk
-assert re.findall(r'^TWEAK_NAME\s*=\s*(.+)',mk,re.M)==['HaogeSpringTwelve']
+assert re.findall(r'^TWEAK_NAME\s*=\s*(.+)',mk,re.M)==['HaogeSpringTwelve liquideffectUIKit']
 main=(R/'Hooks/HaogeSpringTwelveMain.xm').read_text()
 for process in ['SpringBoard','MobilePhone','druid','pasted']:
     assert f'@"{process}"' in main

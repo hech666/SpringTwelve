@@ -11,7 +11,7 @@ def field(name):
     return subprocess.check_output(['dpkg-deb', '-f', str(package), name], text=True).strip()
 assert field('Package') == 'com.haoge.springtwelve'
 assert field('Architecture') == 'iphoneos-arm64e'
-assert re.fullmatch(r'5\.2\.0-[1-9][0-9]*', field('Version'))
+assert re.fullmatch(r'5\.2\.4-[1-9][0-9]*', field('Version'))
 assert field('Name') == '设置合集'
 assert field('Description') == '多款桌面与电话小功能汇总，轻量自定义，原生风格。'
 
@@ -32,7 +32,8 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     assert {x.get('key') for x in kayoko_items if x.get('key')} == {'Enabled', 'MaximumHistoryAmount', 'ActivationMethod'}
     root_page = plistlib.loads((bundle / 'HaogeSpringTwelveRoot.plist').read_bytes())
     assert {'cell':'PSLinkCell', 'label':'剪切板', 'detail':'HaogeSpringTwelveKayokoPrefsController'} in root_page['items']
-    assert root_page['items'][-1] == {'cell':'PSLinkCell', 'label':'杂七杂八', 'detail':'HaogeSpringTwelveMiscListController'}
+    assert {'cell':'PSLinkCell', 'label':'杂七杂八', 'detail':'HaogeSpringTwelveMiscListController'} in root_page['items']
+    assert {'cell':'PSLinkCell', 'label':'液态玻璃', 'detail':'HaogeSpringTwelveLiquidGlassListController'} in root_page['items']
     assert not any(x.get('label') in {'剪贴板管理','应用数据'} for x in root_page['items'])
     misc_page = plistlib.loads((bundle / 'HaogeSpringTwelveMisc.plist').read_bytes())
     assert any(x == {'cell':'PSSwitchCell','label':'上滑图标打开应用数据','key':'SwipeUpEnabled','defaults':'com.fouadraheb.appdata','default':True,'PostNotification':'com.fouadraheb.appdata.swipeup-preferences-changed'} for x in misc_page['items'])
@@ -45,14 +46,23 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     for marker in (b'codes.aurora.kayoko.preferences', b'codes.aurora.kayoko.preferences.reload',
                    b'initWithSuiteName:', b'setPersistentDomain:forName:',
                    b'haoge_springtwelve_migrateLegacyKayokoPreferences',
-                   b'HaogeSpringTwelveKayokoPrefsController'):
-        assert marker in prefs_binary, ('Kayoko preference reader/writer missing from shared bundle', marker)
+                   b'HaogeSpringTwelveKayokoPrefsController',
+                   b'HaogeSpringTwelveLiquidGlassListController',
+                   b'com.axs.home-backdrop-glass-test',
+                   b'AxsHomeBackdropGlassTestSliderCell'):
+        assert marker in prefs_binary, ('Preference reader/writer missing from shared bundle', marker)
 
     dylibs = list(root.rglob('*.dylib'))
-    expected_dylibs = {'HaogeSpringTwelve.dylib', 'HaogeWeChatDirect.dylib'}
-    assert len(dylibs) == 2 and {p.name for p in dylibs} == expected_dylibs
+    expected_dylibs = {'HaogeSpringTwelve.dylib', 'HaogeWeChatDirect.dylib', 'liquideffectUIKit.dylib'}
+    assert len(dylibs) == 3 and {p.name for p in dylibs} == expected_dylibs
     main_dylib = next(p for p in dylibs if p.name == 'HaogeSpringTwelve.dylib')
     probe_dylib = next(p for p in dylibs if p.name == 'HaogeWeChatDirect.dylib')
+    liquid_ui_dylib = next(p for p in dylibs if p.name == 'liquideffectUIKit.dylib')
+    assert not list(root.rglob('liquideffect.dylib')), 'Liquid Glass main library must be merged into HaogeSpringTwelve.dylib'
+    assert not list(root.rglob('liquideffect.plist')), 'Liquid Glass main filter must be merged into HaogeSpringTwelve.plist'
+    assert not list(root.rglob('AxsHomeBackdropGlassTestPrefs.bundle')), 'Standalone Liquid Glass preference bundle must not be installed'
+    liquid_filters = list(root.rglob('liquideffectUIKit.plist'))
+    assert len(liquid_filters) == 1 and plistlib.loads(liquid_filters[0].read_bytes()) == {'Filter':{'Bundles':['com.apple.UIKit']}}
     binary = main_dylib.read_bytes()
     for marker in (b'SBIconImageView', b'appDataDidSwipeUp:', b'ADDataViewController',
                    b'com.fouadraheb.appdata', b'ADVersionController',
@@ -79,6 +89,7 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     assert not list(root.rglob('HaogeSpringTwelveSnapper.plist'))
     assert not list(root.rglob('Snapper4Resources.bundle'))
     verify_macho(probe_dylib)
+    verify_macho(liquid_ui_dylib)
     probe_filters = list(root.rglob('HaogeWeChatDirect.plist'))
     assert len(probe_filters) == 1
     assert plistlib.loads(probe_filters[0].read_bytes()) == {'Filter':{'Bundles':['com.tencent.xin']}}
@@ -119,12 +130,17 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
                    b'motionX120HzRecordingEnabled', b'RPMovieWriter', b'maximumFramesPerSecond',
                    b'startSessionWithPID:windowSize:systemRecording:contextIDs:outputHandler:didStartHandler:'):
         assert marker in binary, ('Misc module missing from the same injection dylib', marker)
+    for marker in (b'AxsHomeBackdropGlassTest', b'com.axs.home-backdrop-glass-test',
+                   b'touchFlowPanelEnabled', b'dynamicIslandGlowEnabled', b'refractionThickness'):
+        assert marker in binary, ('Liquid Glass module missing from the merged main dylib', marker)
 
     filters = list(root.rglob('HaogeSpringTwelve.plist'))
     assert len(filters) == 1
     assert plistlib.loads(filters[0].read_bytes()).get('Filter') == {
         'Mode': 'Any',
-        'Bundles': ['com.apple.springboard', 'com.apple.mobilephone', 'com.apple.UIKit',
+        'Bundles': ['com.apple.springboard', 'com.apple.chronod',
+                    'com.apple.chrono.WidgetRenderer-Default', 'com.apple.chrono.WidgetRenderer-CarPlay',
+                    'com.apple.mobilephone', 'com.apple.UIKit',
                     'com.apple.UserNotificationsUIServer', 'com.apple.springboard.SpringBoardOutofCallUI',
                     'com.apple.Preferences', 'com.apple.purplebuddy'],
         'Executables': ['druid', 'pasted', 'SpringBoard', 'backboardd', 'replayd'],

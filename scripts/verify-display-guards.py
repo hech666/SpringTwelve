@@ -8,7 +8,7 @@ assert entry.count('%ctor')==1
 for name in ('settingsguard','activation'):
     assert entry.count('haoge_springtwelve_'+name+'_start();')==1
 mk=(R/'Makefile').read_text()
-assert re.findall(r'^TWEAK_NAME\s*=\s*(.+)',mk,re.M)==['HaogeSpringTwelve']
+assert re.findall(r'^TWEAK_NAME\s*=\s*(.+)',mk,re.M)==['HaogeSpringTwelve liquideffectUIKit']
 assert '$(wildcard Hooks/*.xm Sources/*.m Sources/*.mm)' in mk
 keys=('suppressBatteryServiceWarnings','suppressSoftwareUpdatePrompt','suppressActivationPrompt')
 contract=json.loads((R/'scripts/preferences-contract.json').read_text())

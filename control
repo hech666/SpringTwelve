@@ -1,6 +1,6 @@
 Package: com.haoge.springtwelve
 Name: 设置合集
-Version: 5.2.3
+Version: 5.2.4
 Architecture: iphoneos-arm64e
 Description: 多款桌面与电话小功能汇总，轻量自定义，原生风格。
 Maintainer: Haoge

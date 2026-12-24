@@ -7,7 +7,7 @@ A=R/'Addons/HaogeSpringTwelveAppData'
 root=plistlib.loads((R/'HaogeSpringTwelvePrefs/Resources/HaogeSpringTwelveRoot.plist').read_bytes())
 misc=plistlib.loads((R/'HaogeSpringTwelvePrefs/Resources/HaogeSpringTwelveMisc.plist').read_bytes())
 assert not any(x.get('label') == '应用数据' for x in root['items'])
-assert root['items'][-1] == {'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
+assert {'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'} in root['items']
 appdata=[x for x in misc['items'] if x.get('defaults') == 'com.fouadraheb.appdata']
 assert appdata == [{'cell':'PSSwitchCell','label':'上滑图标打开应用数据','key':'SwipeUpEnabled','defaults':'com.fouadraheb.appdata','default':True,'PostNotification':'com.fouadraheb.appdata.swipeup-preferences-changed'}]
 addon=(A/'HaogeSpringTwelveAppDataAddon.mk').read_text()

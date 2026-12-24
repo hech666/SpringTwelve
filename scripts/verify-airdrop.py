@@ -33,6 +33,6 @@ for process in ['replayd','backboardd','druid','pasted']: assert '@"'+process+'"
 for forbidden in ['NSUserDefaults','writeToFile:', '%hook UIView','setHidden:', 'kill(', 'system(', 'popen(']:assert forbidden not in s
 assert 'BOOL' in s and 'method_getNumberOfArguments' in s and 'method_getArgumentType' in s
 mk=(R/'Makefile').read_text()
-assert re.findall(r'^TWEAK_NAME\s*=\s*(.+)',mk,re.M)==['HaogeSpringTwelve']
+assert re.findall(r'^TWEAK_NAME\s*=\s*(.+)',mk,re.M)==['HaogeSpringTwelve liquideffectUIKit']
 assert 'Hooks/*.xm' in mk
 print('PASS AirDrop integration: 11 original hook points, original-call ordering, old exclusions preserved, default-off shared key, private ABI guards, no extra dylib or daemon hooks (not UI/device test)')

@@ -1,0 +1,73 @@
+#pragma once
+#import "AxsHomeBackdropGlassTestNativeView.h"
+@interface AxsHomeBackdropGlassTestNativeView () {
+@private
+    BOOL _AxsHomeBackdropGlassTestNative_filtersConfigured;
+    NSDictionary *_AxsHomeBackdropGlassTestNative_configurationNumbers;
+    BOOL _AxsHomeBackdropGlassTestNative_meshEnabled;
+    BOOL _AxsHomeBackdropGlassTestNative_usesLockScreenCoverPreferences;
+    BOOL _AxsHomeBackdropGlassTestNative_glassShellEnabled;
+    BOOL _AxsHomeBackdropGlassTestNative_directionalBorderEnabled;
+    BOOL _AxsHomeBackdropGlassTestNative_cachedShellPrepared;
+    BOOL _AxsHomeBackdropGlassTestNative_cachedIsDark;
+    BOOL _AxsHomeBackdropGlassTestNative_cachedUsesManualBackdrop;
+    BOOL _AxsHomeBackdropGlassTestNative_cachedMeshEnabled;
+    BOOL _AxsHomeBackdropGlassTestNative_cachedMeshUsesManualBackdrop;
+    BOOL _AxsHomeBackdropGlassTestNative_cachedShellEnabled;
+    BOOL _AxsHomeBackdropGlassTestNative_loggedBackdropUnavailable;
+    BOOL _AxsHomeBackdropGlassTestNative_loggedMeshUnavailable;
+    BOOL _AxsHomeBackdropGlassTestNative_loggedMeshApplyFailed;
+    UIView * _AxsHomeBackdropGlassTestNative_contentView;
+    UIColor * _glassFillColorOverride;
+    NSNumber * _blurRadiusOverride;
+    NSNumber * _refractionStrengthOverride;
+    NSNumber * _refractionHeightOverride;
+    NSArray * _backdropColorMatrixOverride;
+    UIImageView * _AxsHomeBackdropGlassTestNative_manualBackdropView;
+    CALayer * _AxsHomeBackdropGlassTestNative_backdropLayer;
+    UIImageView * _AxsHomeBackdropGlassTestNative_shadowView;
+    UIImageView * _AxsHomeBackdropGlassTestNative_foregroundView;
+    CAGradientLayer * _AxsHomeBackdropGlassTestNative_directionalBorderLayer;
+    CALayer * _AxsHomeBackdropGlassTestNative_directionalBorderMaskLayer;
+    double _AxsHomeBackdropGlassTestNative_cachedCornerRadius;
+    NSInteger _AxsHomeBackdropGlassTestNative_cachedStyle;
+    double _AxsHomeBackdropGlassTestNative_cachedMeshCornerRadius;
+    id _AxsHomeBackdropGlassTestNative_cachedMeshTransform;
+    NSString * _AxsHomeBackdropGlassTestNative_cachedFillColorSignature;
+    CGSize _AxsHomeBackdropGlassTestNative_cachedMeshSize;
+}
+@property (nonatomic, strong) UIView * AxsHomeBackdropGlassTestNative_contentView;
+@property (nonatomic, strong) UIImageView * AxsHomeBackdropGlassTestNative_manualBackdropView;
+@property (nonatomic, strong) CALayer * AxsHomeBackdropGlassTestNative_backdropLayer;
+@property (nonatomic, strong) UIImageView * AxsHomeBackdropGlassTestNative_shadowView;
+@property (nonatomic, strong) UIImageView * AxsHomeBackdropGlassTestNative_foregroundView;
+@property (nonatomic, strong) CAGradientLayer * AxsHomeBackdropGlassTestNative_directionalBorderLayer;
+@property (nonatomic, strong) CALayer * AxsHomeBackdropGlassTestNative_directionalBorderMaskLayer;
+@property (nonatomic) BOOL AxsHomeBackdropGlassTestNative_cachedShellPrepared;
+@property (nonatomic) double AxsHomeBackdropGlassTestNative_cachedCornerRadius;
+@property (nonatomic) BOOL AxsHomeBackdropGlassTestNative_cachedIsDark;
+@property (nonatomic) NSInteger AxsHomeBackdropGlassTestNative_cachedStyle;
+@property (nonatomic) BOOL AxsHomeBackdropGlassTestNative_cachedUsesManualBackdrop;
+@property (nonatomic) BOOL AxsHomeBackdropGlassTestNative_cachedMeshEnabled;
+@property (nonatomic) CGSize AxsHomeBackdropGlassTestNative_cachedMeshSize;
+@property (nonatomic) double AxsHomeBackdropGlassTestNative_cachedMeshCornerRadius;
+@property (nonatomic) BOOL AxsHomeBackdropGlassTestNative_cachedMeshUsesManualBackdrop;
+@property (nonatomic, strong) id AxsHomeBackdropGlassTestNative_cachedMeshTransform;
+@property (nonatomic, copy) NSString * AxsHomeBackdropGlassTestNative_cachedFillColorSignature;
+@property (nonatomic) BOOL AxsHomeBackdropGlassTestNative_cachedShellEnabled;
+@property (nonatomic) BOOL AxsHomeBackdropGlassTestNative_loggedBackdropUnavailable;
+@property (nonatomic) BOOL AxsHomeBackdropGlassTestNative_loggedMeshUnavailable;
+@property (nonatomic) BOOL AxsHomeBackdropGlassTestNative_loggedMeshApplyFailed;
+@property (nonatomic) BOOL AxsHomeBackdropGlassTestNative_meshEnabled;
+@property (nonatomic) BOOL AxsHomeBackdropGlassTestNative_usesLockScreenCoverPreferences;
+- (UIColor *)AxsHomeBackdropGlassTestNative_cc_currentGlassFillColor;
+- (NSInteger)AxsHomeBackdropGlassTestNative_cc_preferenceScope;
+- (void)AxsHomeBackdropGlassTestNative_cc_applyBackdropBlurRadius;
+- (void)AxsHomeBackdropGlassTestNative_cc_applyGlassRefractionStrength;
+- (void)AxsHomeBackdropGlassTestNative_cc_applyGlassFillAppearance;
+- (void)AxsHomeBackdropGlassTestNative_cc_updateDirectionalLensBorderForBounds:(CGRect)bounds cornerRadius:(double)radius cornerCurve:(NSString *)curve maskedCorners:(NSUInteger)corners isDark:(BOOL)dark;
+- (void)AxsHomeBackdropGlassTestNative_cc_installBackdropFiltersForStyle:(NSInteger)style;
+- (void)AxsHomeBackdropGlassTestNative_updateForHostView:(UIView *)host;
+- (void)AxsHomeBackdropGlassTestNative_updateForHostView:(UIView *)host preferredStyle:(NSInteger)style;
+- (void)AxsHomeBackdropGlassTestNative_updateForHostView:(UIView *)host preferredStyle:(NSInteger)style sourceView:(UIView *)source;
+@end

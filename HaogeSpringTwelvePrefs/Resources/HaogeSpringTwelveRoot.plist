@@ -54,6 +54,14 @@
 			<key>detail</key>
 			<string>HaogeSpringTwelveMiscListController</string>
 		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>label</key>
+			<string>液态玻璃</string>
+			<key>detail</key>
+			<string>HaogeSpringTwelveLiquidGlassListController</string>
+		</dict>
 	</array>
 </dict>
 </plist>

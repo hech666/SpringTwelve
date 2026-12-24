@@ -4,7 +4,7 @@ INSTALL_TARGET_PROCESSES = SpringBoard MobilePhone
 
 include $(THEOS)/makefiles/common.mk
 
-TWEAK_NAME = HaogeSpringTwelve
+TWEAK_NAME = HaogeSpringTwelve liquideffectUIKit
 # Main injection remains unchanged; the WeChat-only probe is an isolated subproject.
 include Addons/HaogeSpringTwelveKayoko/HaogeSpringTwelveKayokoAddon.mk
 HaogeSpringTwelve_FILES = $(wildcard Hooks/*.xm Sources/*.m Sources/*.mm) $(wildcard Addons/HaogeSpringTwelveSnapper/Sources/*.m) $(HaogeSpringTwelveKayoko_RUNTIME_FILES)
@@ -43,6 +43,50 @@ include Addons/HaogeSpringTwelveTouchFlow/HaogeSpringTwelveTouchFlowAddon.mk
 HaogeSpringTwelve_FILES += $(HaogeSpringTwelveTouchFlow_RUNTIME_FILES)
 HaogeSpringTwelve_CFLAGS += $(HaogeSpringTwelveTouchFlow_INCLUDE_FLAGS)
 $(foreach source,$(HaogeSpringTwelveTouchFlow_RUNTIME_FILES),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra))
+
+# Liquid Glass main library: merged into the collection dylib, never a separate liquideffect.dylib.
+LIQUID_DIR = Sources/Liquid
+HaogeSpringTwelve_FILES += \
+    $(LIQUID_DIR)/Hooks/AxsHomeBackdropGlassTestHooks.m \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestPreferences.m \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestNativeOverlay.m \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestAperture.m \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestApertureGainMap.m \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestApertureGlow.m \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestAperturePackageLayers.m \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestWidget.m \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestWidgetLiquidifyRenderer.m \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestFolder.m \
+    $(LIQUID_DIR)/Sources/Volume/AxsHomeBackdropGlassTestRh15Volume.m \
+    $(LIQUID_DIR)/Sources/Volume/AxsHomeBackdropGlassTestVolumeView.m \
+    $(LIQUID_DIR)/Sources/Volume/AxsHomeBackdropGlassTestVolumeAnimations.m \
+    $(LIQUID_DIR)/Sources/Native/AxsHomeBackdropGlassTestNativeView.m \
+    $(LIQUID_DIR)/Sources/Native/AxsHomeBackdropGlassTestNativeConfiguration.m \
+    $(LIQUID_DIR)/Sources/Native/AxsHomeBackdropGlassTestNativeMesh.m \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestAppData.m \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestTouchFlowPanel.m \
+    $(LIQUID_DIR)/luros_marker.m
+HAOGE_LIQUID_INCLUDE_FLAGS = -I$(THEOS_PROJECT_DIR)/$(LIQUID_DIR)/Headers -I$(THEOS_PROJECT_DIR)/$(LIQUID_DIR)/Sources -I$(THEOS_PROJECT_DIR)/$(LIQUID_DIR)/Sources/Native -I$(THEOS_PROJECT_DIR)/$(LIQUID_DIR)/Sources/Volume -I$(THEOS_PROJECT_DIR)/$(LIQUID_DIR)/PrivateHeaders
+HaogeSpringTwelve_CFLAGS += $(HAOGE_LIQUID_INCLUDE_FLAGS) -Wno-unused-parameter -Wno-unused-function -Wno-unused-variable -Wno-deprecated-declarations
+HaogeSpringTwelve_FRAMEWORKS += IOSurface
+Sources/Liquid/Sources/Native/AxsHomeBackdropGlassTestNativeMesh.m_CFLAGS += -fno-objc-arc
+
+# Liquid Glass UIKit pieces stay in their own dylib with the com.apple.UIKit filter.
+liquideffectUIKit_FILES = \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestUIKitEntry.m \
+    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestUIKitPreferences.m \
+    $(LIQUID_DIR)/Sources/Keyboard/AxsHomeBackdropGlassTestRh15Keyboard.m \
+    $(LIQUID_DIR)/Sources/Controls/AxsHomeBackdropGlassTestUIKitControls.m \
+    $(LIQUID_DIR)/Sources/UIKitNative/AxsHomeBackdropGlassTestUIKitNativeView.m \
+    $(LIQUID_DIR)/Sources/UIKitNative/AxsHomeBackdropGlassTestUIKitNativeConfiguration.m \
+    $(LIQUID_DIR)/Sources/UIKitNative/AxsHomeBackdropGlassTestUIKitNativeMesh.m
+liquideffectUIKit_CFLAGS = -fobjc-arc -fblocks $(HAOGE_LIQUID_INCLUDE_FLAGS) -I$(THEOS_PROJECT_DIR)/$(LIQUID_DIR)/Sources/UIKitNative -I$(THEOS_PROJECT_DIR)/$(LIQUID_DIR)/Sources/Keyboard -I$(THEOS_PROJECT_DIR)/$(LIQUID_DIR)/Sources/Controls -Wno-unused-parameter -Wno-unused-function -Wno-unused-variable -Wno-deprecated-declarations
+liquideffectUIKit_FRAMEWORKS = UIKit Foundation CoreFoundation CoreGraphics CoreImage QuartzCore
+liquideffectUIKit_LIBRARIES = substrate
+Sources/Liquid/Sources/UIKitNative/AxsHomeBackdropGlassTestUIKitNativeMesh.m_CFLAGS += -fno-objc-arc
+ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
+  liquideffectUIKit_LIBRARIES += roothide
+endif
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 

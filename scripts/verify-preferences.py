@@ -7,7 +7,7 @@ resources = Path(sys.argv[1]) if len(sys.argv) > 1 else project/'HaogeSpringTwel
 contract = json.loads((project/'scripts/preferences-contract.json').read_text())
 root = plistlib.loads((resources/'HaogeSpringTwelveRoot.plist').read_bytes())
 pages = [('Phone','电话设置'),('DisableHide','禁用和隐藏'),('General','常规设置'),('Misc','杂七杂八')]
-assert len(root['items']) == 6
+assert len(root['items']) == 7
 # Existing primary pages plus screenshot/clipboard/misc are preserved; AppData has one Misc toggle.
 # The original 39 primary-domain keys remain unchanged; TouchFlow is separate.
 seen = {}
@@ -34,6 +34,18 @@ for link,(name,title) in zip(root['items'][:3], pages[:3]):
 assert root['items'][3] == {'cell':'PSLinkCell','label':'区域截图','detail':'Snapper4RootListController'}
 assert root['items'][4] == {'cell':'PSLinkCell','label':'剪切板','detail':'HaogeSpringTwelveKayokoPrefsController'}
 assert root['items'][5] == {'cell':'PSLinkCell','label':'杂七杂八','detail':'HaogeSpringTwelveMiscListController'}
+assert root['items'][6] == {'cell':'PSLinkCell','label':'液态玻璃','detail':'HaogeSpringTwelveLiquidGlassListController'}
+liquid = plistlib.loads((resources/'HaogeSpringTwelveLiquidGlass.plist').read_bytes())
+assert liquid['title'] == '液态玻璃'
+liquid_keys = [item.get('key') for item in liquid['items'] if 'key' in item]
+assert liquid_keys == ['enabled','dockEnabled','quickActionsEnabled','notificationEnabled','searchPillEnabled',
+    'widgetEnabled','folderEnabled','dynamicIslandEnabled','dynamicIslandGlowEnabled','volumeHUDEnabled',
+    'keyboardEnabled','switchEnabled','sliderEnabled','touchFlowPanelEnabled','appDataPanelEnabled',
+    'refractionThickness','dispersion','blur'], liquid_keys
+liquid_controller = (project/'HaogeSpringTwelvePrefs/HaogeSpringTwelveLiquidGlassListController.m').read_text()
+assert '@interface HaogeSpringTwelveLiquidGlassListController : HaogeSpringTwelveRootListController' in liquid_controller
+assert '@"HaogeSpringTwelveLiquidGlass"' in liquid_controller
+assert 'com.axs.home-backdrop-glass-test' in liquid_controller
 kayoko = plistlib.loads((project/'Addons/HaogeSpringTwelveKayoko/Preferences/Resources/Kayoko.plist').read_bytes())
 kayoko_keys = [item.get('key') for item in kayoko['items'] if 'key' in item]
 assert kayoko_keys == ['Enabled', 'MaximumHistoryAmount', 'ActivationMethod'], kayoko_keys

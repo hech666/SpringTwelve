@@ -1,7 +1,7 @@
 name: 设置合集 Roothide
 on:
   push:
-    branches: [main]
+    branches: [main, experiment/liquidglass-merge]
   workflow_dispatch:
 permissions:
   contents: read
@@ -109,7 +109,7 @@ jobs:
           HAOGE_SPRINGTWELVE_GUARD_OPT: s
         run: |
           set -euo pipefail
-          PACKAGE_VERSION="5.2.0-${GITHUB_RUN_NUMBER}" sh build.sh roothide
+          PACKAGE_VERSION="5.2.4-${GITHUB_RUN_NUMBER}" sh build.sh roothide
       - name: Verify package
         shell: bash
         run: |
