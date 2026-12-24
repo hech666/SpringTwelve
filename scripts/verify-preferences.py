@@ -42,8 +42,9 @@ assert liquid_keys == ['enabled','dockEnabled','quickActionsEnabled','notificati
     'widgetEnabled','folderEnabled','dynamicIslandEnabled','dynamicIslandGlowEnabled','volumeHUDEnabled',
     'keyboardEnabled','switchEnabled','sliderEnabled','touchFlowPanelEnabled','appDataPanelEnabled',
     'refractionThickness','dispersion','blur'], liquid_keys
+liquid_header = (project/'HaogeSpringTwelvePrefs/HaogeSpringTwelveLiquidGlassListController.h').read_text()
+assert '@interface HaogeSpringTwelveLiquidGlassListController : HaogeSpringTwelveRootListController' in liquid_header
 liquid_controller = (project/'HaogeSpringTwelvePrefs/HaogeSpringTwelveLiquidGlassListController.m').read_text()
-assert '@interface HaogeSpringTwelveLiquidGlassListController : HaogeSpringTwelveRootListController' in liquid_controller
 assert '@"HaogeSpringTwelveLiquidGlass"' in liquid_controller
 assert 'com.axs.home-backdrop-glass-test' in liquid_controller
 kayoko = plistlib.loads((project/'Addons/HaogeSpringTwelveKayoko/Preferences/Resources/Kayoko.plist').read_bytes())
