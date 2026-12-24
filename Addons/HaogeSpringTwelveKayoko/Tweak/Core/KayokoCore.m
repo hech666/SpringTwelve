@@ -67,6 +67,9 @@ static void show_on_main_thread(NSUInteger attempt) {
     }
 
     if (kayokoView) {
+        // The pasteboard daemon notification can be missed or delayed. Refresh
+        // the current clipboard when the user opens Kayoko as a recovery path.
+        [[PasteboardManager sharedInstance] pullPasteboardChanges];
         if ([kayokoView isHidden]) {
             [kayokoView show];
         }

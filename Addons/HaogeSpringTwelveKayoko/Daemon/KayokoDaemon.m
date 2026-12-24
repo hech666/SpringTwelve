@@ -40,8 +40,11 @@
  */
 int main(int argc, char** argv, char** envp) {
     @autoreleasepool {
-	(void)[[KayokoDaemon alloc] init];
-	[[NSRunLoop currentRunLoop] run];
+        // The notification block does not retain its owner. Keep the daemon
+        // alive across the run loop, otherwise dealloc cancels the notify token.
+        __attribute__((objc_precise_lifetime)) KayokoDaemon *daemon = [[KayokoDaemon alloc] init];
+        [[NSRunLoop currentRunLoop] run];
+        (void)daemon;
     }
 	return 0;
 }
