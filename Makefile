@@ -26,6 +26,7 @@ ifneq ($(filter s z,$(HAOGE_SPRINGTWELVE_GUARD_OPT)),$(HAOGE_SPRINGTWELVE_GUARD_
 $(error HAOGE_SPRINGTWELVE_GUARD_OPT must be s or z)
 endif
 # Keep runtime ABI validation and Objective-C exception cleanup in both variants.
+Sources/Liquid/Sources/AxsWidgetBackgroundRenderer.m_CFLAGS += -fobjc-exceptions -fexceptions
 Sources/HaogeSpringTwelveSettingsGuards.m_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra -Werror -O$(HAOGE_SPRINGTWELVE_GUARD_OPT)
 Sources/HaogeSpringTwelveActivation.m_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fexceptions -fblocks -Wall -Wextra -Werror -O$(HAOGE_SPRINGTWELVE_GUARD_OPT)
 # The battery device-info module remains inside this same injection target.
@@ -55,7 +56,7 @@ HaogeSpringTwelve_FILES += \
     $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestApertureGlow.m \
     $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestAperturePackageLayers.m \
     $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestWidget.m \
-    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestWidgetLiquidifyRenderer.m \
+    $(LIQUID_DIR)/Sources/AxsWidgetBackgroundRenderer.m \
     $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestFolder.m \
     $(LIQUID_DIR)/Sources/Volume/AxsHomeBackdropGlassTestRh15Volume.m \
     $(LIQUID_DIR)/Sources/Volume/AxsHomeBackdropGlassTestVolumeView.m \

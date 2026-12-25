@@ -52,6 +52,8 @@ jobs:
           done
           python3 scripts/verify-battery-panel-layout.py
           python3 scripts/verify-battery-aperture.py
+          xcrun clang -std=c11 -Wall -Wextra -Werror tests/widget-background-tests.c -o "$RUNNER_TEMP/widget-background-tests"
+          "$RUNNER_TEMP/widget-background-tests"
           python3 scripts/verify-preferences.py
           python3 scripts/verify-appdata-addon.py
           python3 scripts/verify-snapper-addon.py
