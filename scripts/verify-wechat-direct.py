@@ -27,7 +27,7 @@ BASELINE82 = {
     'HaogeRealtimeHelper/host-test.cpp': '7738dd36a10e7a470b2a3faf9c6bfd0e4bbd9f93ed42ec7ae4dc09f23c482ff6',
     'HaogeRealtimeHelper/relink.sh': '6b7f36e9adad563bc7d55298dcf7afc97e2ac73fc32734e8c110d9e7f276f863',
     'HaogeRealtimeHelper/stage-relink.py': '25519e114d57368f4075b63e106db7192fd4dab44f2dcc5c51674d78cc059471',
-    'HaogeSpringTwelve.plist': '98da40c6ed667287d8ed5b6c2d19a28b35cda182d90574382728d9ff3256eb90',
+    'HaogeSpringTwelve.plist': '491518ed572965173cda1d0634865bcdf8eafe9224f089021c27afb2ea714073',
     'Hooks/HaogeRecordings.xm': '6b3717d6077f4ed15af9334c92794201dd3e9f9ec37397a83c1df89b176cfbfe',
     'MP3Helper/LAME-COPYING': 'bfe4a52dc4645385f356a8e83cc54216a293e3b6f1cb4f79f5fc0277abf937fd',
     'MP3Helper/README.md': '07db184a79da67efaba48d887adaf60f3e6c40353dbcec3c6d73761ced27623e',

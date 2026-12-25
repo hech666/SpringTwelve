@@ -9,9 +9,6 @@
         <key>Bundles</key>
         <array>
             <string>com.apple.springboard</string>
-            <string>com.apple.chronod</string>
-            <string>com.apple.chrono.WidgetRenderer-Default</string>
-            <string>com.apple.chrono.WidgetRenderer-CarPlay</string>
             <string>com.apple.mobilephone</string>
             <string>com.apple.UIKit</string>
             <string>com.apple.UserNotificationsUIServer</string>

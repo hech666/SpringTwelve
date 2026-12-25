@@ -71,7 +71,7 @@ def verify_power_frameworks(data):
 def verify_power_package(package, root):
     dylibs=list(root.rglob('*.dylib'))
     core_dylibs=[p for p in dylibs if p.name not in {'HaogeSpringTwelveSnapper.dylib', 'KayokoCore.dylib', 'KayokoHelper.dylib', 'AppData.dylib'}]
-    assert len(core_dylibs)==3 and {p.name for p in core_dylibs}=={'HaogeSpringTwelve.dylib','HaogeWeChatDirect.dylib','liquideffectUIKit.dylib'}
+    assert len(core_dylibs)==4 and {p.name for p in core_dylibs}=={'HaogeSpringTwelve.dylib','HaogeWeChatDirect.dylib','liquideffectUIKit.dylib','RemoveWidgetBackground.dylib'}
     for dylib in core_dylibs: verify_macho(dylib)
     helpers=list(root.rglob('HaogeSpringTwelvePowerHelper')); assert len(helpers)==1
     helper=helpers[0]

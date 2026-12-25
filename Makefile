@@ -55,7 +55,6 @@ HaogeSpringTwelve_FILES += \
     $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestApertureGlow.m \
     $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestAperturePackageLayers.m \
     $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestWidget.m \
-    $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestWidgetLiquidifyRenderer.m \
     $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestFolder.m \
     $(LIQUID_DIR)/Sources/Volume/AxsHomeBackdropGlassTestRh15Volume.m \
     $(LIQUID_DIR)/Sources/Volume/AxsHomeBackdropGlassTestVolumeView.m \
@@ -91,4 +90,5 @@ endif
 include $(THEOS_MAKE_PATH)/tweak.mk
 
 SUBPROJECTS += HaogeSpringTwelvePrefs PowerHelper HaogeRealtimeHelper HaogeWeChatDirect Addons/HaogeSpringTwelveKayoko/Daemon
+SUBPROJECTS += Addons/RemoveWidgetBackground
 include $(THEOS_MAKE_PATH)/aggregate.mk

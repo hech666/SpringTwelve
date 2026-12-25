@@ -53,16 +53,21 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
         assert marker in prefs_binary, ('Preference reader/writer missing from shared bundle', marker)
 
     dylibs = list(root.rglob('*.dylib'))
-    expected_dylibs = {'HaogeSpringTwelve.dylib', 'HaogeWeChatDirect.dylib', 'liquideffectUIKit.dylib'}
-    assert len(dylibs) == 3 and {p.name for p in dylibs} == expected_dylibs
+    expected_dylibs = {'HaogeSpringTwelve.dylib', 'HaogeWeChatDirect.dylib', 'liquideffectUIKit.dylib', 'RemoveWidgetBackground.dylib'}
+    assert len(dylibs) == 4 and {p.name for p in dylibs} == expected_dylibs
     main_dylib = next(p for p in dylibs if p.name == 'HaogeSpringTwelve.dylib')
     probe_dylib = next(p for p in dylibs if p.name == 'HaogeWeChatDirect.dylib')
     liquid_ui_dylib = next(p for p in dylibs if p.name == 'liquideffectUIKit.dylib')
+    rwb_dylib = next(p for p in dylibs if p.name == 'RemoveWidgetBackground.dylib')
     assert not list(root.rglob('liquideffect.dylib')), 'Liquid Glass main library must be merged into HaogeSpringTwelve.dylib'
     assert not list(root.rglob('liquideffect.plist')), 'Liquid Glass main filter must be merged into HaogeSpringTwelve.plist'
     assert not list(root.rglob('AxsHomeBackdropGlassTestPrefs.bundle')), 'Standalone Liquid Glass preference bundle must not be installed'
     liquid_filters = list(root.rglob('liquideffectUIKit.plist'))
     assert len(liquid_filters) == 1 and plistlib.loads(liquid_filters[0].read_bytes()) == {'Filter':{'Bundles':['com.apple.UIKit']}}
+    rwb_filters = list(root.rglob('RemoveWidgetBackground.plist'))
+    assert len(rwb_filters) == 1 and plistlib.loads(rwb_filters[0].read_bytes()) == {
+        'Filter':{'Bundles':['com.apple.chronod', 'com.apple.springboard',
+                             'com.apple.chrono.WidgetRenderer-Default', 'com.apple.chrono.WidgetRenderer-CarPlay']}}
     binary = main_dylib.read_bytes()
     for marker in (b'SBIconImageView', b'appDataDidSwipeUp:', b'ADDataViewController',
                    b'com.fouadraheb.appdata', b'ADVersionController',
@@ -90,6 +95,7 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     assert not list(root.rglob('Snapper4Resources.bundle'))
     verify_macho(probe_dylib)
     verify_macho(liquid_ui_dylib)
+    verify_macho(rwb_dylib)
     probe_filters = list(root.rglob('HaogeWeChatDirect.plist'))
     assert len(probe_filters) == 1
     assert plistlib.loads(probe_filters[0].read_bytes()) == {'Filter':{'Bundles':['com.tencent.xin']}}
@@ -138,9 +144,7 @@ with tempfile.TemporaryDirectory(prefix='haoge-package-verify-') as folder:
     assert len(filters) == 1
     assert plistlib.loads(filters[0].read_bytes()).get('Filter') == {
         'Mode': 'Any',
-        'Bundles': ['com.apple.springboard', 'com.apple.chronod',
-                    'com.apple.chrono.WidgetRenderer-Default', 'com.apple.chrono.WidgetRenderer-CarPlay',
-                    'com.apple.mobilephone', 'com.apple.UIKit',
+        'Bundles': ['com.apple.springboard', 'com.apple.mobilephone', 'com.apple.UIKit',
                     'com.apple.UserNotificationsUIServer', 'com.apple.springboard.SpringBoardOutofCallUI',
                     'com.apple.Preferences', 'com.apple.purplebuddy'],
         'Executables': ['druid', 'pasted', 'SpringBoard', 'backboardd', 'replayd'],
