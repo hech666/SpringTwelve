@@ -80,6 +80,11 @@ static BOOL AxsLWidgetReadEnabled(void) {
     return (!global || [global boolValue]) && widget && [widget boolValue];
 }
 
+/* Disabled: the renderer path was clearing the wrong UIView/CALayer
+ * backgrounds. Keep widget backgrounds native; the liquid switch still
+ * controls the SpringBoard host glass. */
+static const BOOL AxsLWidgetBackgroundRemovalEnabled = NO;
+
 static void AxsLWidgetRefreshExemptions(void) {
     NSDictionary *values = AxsLWidgetPreferenceValues();
     id raw = values[AxsLWidgetExcludedBundlesKey];
@@ -217,6 +222,7 @@ static void AxsLWidgetRestoreViewsForWindow(UIWindow *window) {
 }
 
 static void AxsLWidgetClearEligibleViewBackground(UIView *view) {
+    if (!AxsLWidgetBackgroundRemovalEnabled) return;
     if (!view || AxsLWidgetIsHostingView(view) || AxsLWidgetIsExcludedView(view)) return;
     UIWindow *window = view.window;
     if (!window || !AxsLWidgetWindowMarked(window)) return;
@@ -302,6 +308,10 @@ static void AxsLWidgetLayoutSubviews(UIView *self, SEL _cmd) {
 }
 
 static void AxsLWidgetLayerDisplay(CALayer *self, SEL _cmd) {
+    if (!AxsLWidgetBackgroundRemovalEnabled) {
+        ((void (*)(id, SEL))AxsLWidgetOriginalLayerDisplay)(self, _cmd);
+        return;
+    }
     id delegate = self.delegate;
     UIView *view = [delegate isKindOfClass:UIView.class] ? delegate : nil;
     UIWindow *window = view.window;
@@ -341,6 +351,7 @@ static void AxsLWidgetLayerDisplay(CALayer *self, SEL _cmd) {
 }
 
 static BOOL AxsLWidgetShapeShouldPassOriginal(CGRect rect, NSMutableDictionary *threadDictionary) {
+    if (!AxsLWidgetBackgroundRemovalEnabled) return YES;
     if (!AxsLWidgetEnabledNow() || ![threadDictionary[AxsLWidgetShouldClearKey] boolValue]) return YES;
     NSString *widgetBundle = threadDictionary[AxsLWidgetBundleKey];
     if (![widgetBundle isKindOfClass:NSString.class]) return YES;

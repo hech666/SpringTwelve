@@ -54,6 +54,9 @@ static AxsHomeBackdropGlassTestWidgetHook AxsHomeBackdropGlassTestWidgetHooks[] 
 };
 #undef AXS_WIDGET_HOOK
 static char AxsHomeBackdropGlassTestWidgetStateKey;
+/* The widget background strip has no UI switch; keep it off because the
+ * selected view/CALayer was not the intended widget background. */
+static const BOOL AxsHomeBackdropGlassTestWidgetBackgroundRemovalEnabled = NO;
 static NSHashTable<UIViewController *> *AxsHomeBackdropGlassTestWidgetControllers;
 static NSUInteger AxsHomeBackdropGlassTestWidgetInstallEvents;
 static BOOL AxsHomeBackdropGlassTestWidgetBusy;
@@ -376,6 +379,7 @@ static BOOL AxsHomeBackdropGlassTestWidgetShouldSuppressBackgroundUpdate(UIViewC
     return YES;
 }
 static BOOL AxsHomeBackdropGlassTestWidgetNeutralize(AxsHomeBackdropGlassTestWidgetState *state, UIView *background) {
+    if (!AxsHomeBackdropGlassTestWidgetBackgroundRemovalEnabled) return YES;
     if (!AxsHomeBackdropGlassTestWidgetSafeBackground(state.root,background)) return NO;
     id clear=(__bridge id)UIColor.clearColor.CGColor;
     /* Original 11be8 ONLY on the selected background, never on ROOT/content. */
@@ -411,6 +415,7 @@ static UIView *AxsHomeBackdropGlassTestWidgetHelperBackground(UIView *root, AxsH
 }
 static void AxsHomeBackdropGlassTestWidgetApplyRWBMaterialMask(
         UIViewController *controller) {
+    if (!AxsHomeBackdropGlassTestWidgetBackgroundRemovalEnabled) return;
     AxsHomeBackdropGlassTestSettings settings=AxsHomeBackdropGlassTestCurrentSettings();
     if (!settings.enabled || !settings.widgetEnabled || !controller.isViewLoaded) return;
     UIView *root=controller.view;
@@ -519,7 +524,8 @@ static void AxsHomeBackdropGlassTestWidgetProcess(UIViewController *controller) 
                 AxsHomeBackdropGlassTestWidgetSet(state,root.layer,@"cornerRadius",@(radius),nil,nil);
             /* Original host lifecycle helpers: 12358 partial effect cleanup,
              * 124b4/12614 full 11be8 on their verified MTMaterialView. */
-            if (ready && helperBackground && helperBackground!=background) {
+            if (ready && helperBackground && helperBackground!=background &&
+                AxsHomeBackdropGlassTestWidgetBackgroundRemovalEnabled) {
                 if (helper==AxsWidgetHelperEffect12358)
                     ready=AxsHomeBackdropGlassTestWidgetSet(state,helperBackground,@"alpha",@0,@"opacity",@0) &&
                         AxsHomeBackdropGlassTestWidgetOptional(state,helperBackground,@"effect",nil);
