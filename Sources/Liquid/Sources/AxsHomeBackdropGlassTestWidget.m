@@ -28,9 +28,8 @@ typedef struct {
     IMP replacement;
     BOOL installed;
     BOOL suppressWhenReady;
-    BOOL integerReturn;
 } AxsHomeBackdropGlassTestWidgetHook;
-#define AXS_WIDGET_HOOK(c,s,a) {c,s,a,Nil,NULL,NULL,NULL,NO,NO,NO}
+#define AXS_WIDGET_HOOK(c,s,a) {c,s,a,Nil,NULL,NULL,NULL,NO,NO}
 static AxsHomeBackdropGlassTestWidgetHook AxsHomeBackdropGlassTestWidgetHooks[] = {
     AXS_WIDGET_HOOK("CHUISAvocadoHostViewController","setView:",AxsHomeBackdropGlassTestWidgetObjectArgument),
     AXS_WIDGET_HOOK("CHUISAvocadoHostViewController","_updateBackgroundMaterialAndColor",AxsHomeBackdropGlassTestWidgetNoArgument),
@@ -38,8 +37,6 @@ static AxsHomeBackdropGlassTestWidgetHook AxsHomeBackdropGlassTestWidgetHooks[] 
     AXS_WIDGET_HOOK("CHUISAvocadoHostViewController","viewDidLayoutSubviews",AxsHomeBackdropGlassTestWidgetNoArgument),
     AXS_WIDGET_HOOK("CHUISWidgetHostViewController","setView:",AxsHomeBackdropGlassTestWidgetObjectArgument),
     AXS_WIDGET_HOOK("CHUISWidgetHostViewController","_updateBackgroundMaterialAndColor",AxsHomeBackdropGlassTestWidgetNoArgument),
-    AXS_WIDGET_HOOK("CHUISWidgetHostViewController","_updatePersistedSnapshotContent",AxsHomeBackdropGlassTestWidgetNoArgument),
-    AXS_WIDGET_HOOK("CHUISWidgetHostViewController","_updatePersistedSnapshotContentIfNecessary",AxsHomeBackdropGlassTestWidgetNoArgument),
     AXS_WIDGET_HOOK("CHUISWidgetHostViewController","viewWillAppear:",AxsHomeBackdropGlassTestWidgetBoolArgument),
     AXS_WIDGET_HOOK("CHUISWidgetHostViewController","viewDidLayoutSubviews",AxsHomeBackdropGlassTestWidgetNoArgument),
     AXS_WIDGET_HOOK("SBHWidgetViewController","setView:",AxsHomeBackdropGlassTestWidgetObjectArgument),
@@ -361,13 +358,6 @@ static BOOL AxsHomeBackdropGlassTestWidgetOptional(AxsHomeBackdropGlassTestWidge
         ![target respondsToSelector:NSSelectorFromString(setter)]) return YES;
     return AxsHomeBackdropGlassTestWidgetSet(state,target,key,value,nil,nil);
 }
-static BOOL AxsHomeBackdropGlassTestWidgetShouldSuppressRWBHostUpdate(UIViewController *controller) {
-    if (!controller.isViewLoaded ||
-        !AxsHomeBackdropGlassTestWidgetIsKind(controller,@"CHUISWidgetHostViewController")) return NO;
-    AxsHomeBackdropGlassTestSettings settings=AxsHomeBackdropGlassTestCurrentSettings();
-    return settings.enabled && settings.widgetEnabled &&
-        !AxsHomeBackdropGlassTestWidgetExcluded(controller.view);
-}
 static BOOL AxsHomeBackdropGlassTestWidgetShouldSuppressBackgroundUpdate(UIViewController *controller) {
     if (!controller.isViewLoaded) return NO;
     AxsHomeBackdropGlassTestSettings settings=AxsHomeBackdropGlassTestCurrentSettings();
@@ -442,7 +432,7 @@ static void AxsHomeBackdropGlassTestWidgetApplyRWBMaterialMask(
     if (!root || AxsHomeBackdropGlassTestWidgetExcluded(root)) return;
     UIView *target=nil;
     NSString *className=NSStringFromClass(object_getClass(controller));
-    UIView *first=root.subviews.firstObject;
+    UIView *first=AxsHomeBackdropGlassTestWidgetFirstNative(root);
     if ([className isEqualToString:@"SBHWidgetViewController"] ||
         [className isEqualToString:@"CHUISAvocadoHostViewController"]) {
         if ([first isKindOfClass:UIVisualEffectView.class]) target=first;
@@ -452,7 +442,7 @@ static void AxsHomeBackdropGlassTestWidgetApplyRWBMaterialMask(
     } else if ([className isEqualToString:@"WGWidgetListItemViewController"]) {
         if (AxsHomeBackdropGlassTestWidgetIsKind(first,@"MTMaterialView")) target=first;
     }
-    if (!target || !AxsHomeBackdropGlassTestWidgetLive(root,target)) return;
+    if (!AxsHomeBackdropGlassTestWidgetSafeBackground(root,target)) return;
     AxsHomeBackdropGlassTestWidgetState *state=AxsHomeBackdropGlassTestWidgetGetState(controller,NO);
     if (!state) return;
     if (!state.glass || state.glass.superview != root || ![state.glass axs_homeBackdropNativeReady])
@@ -594,11 +584,11 @@ static const char *AxsHomeBackdropGlassTestWidgetUnqualify(const char *type) {
     while (type && *type && strchr("rnNoORV",*type)) ++type;
     return type;
 }
-static BOOL AxsHomeBackdropGlassTestWidgetSignature(Method method, AxsHomeBackdropGlassTestWidgetArgument kind, BOOL integerReturn) {
+static BOOL AxsHomeBackdropGlassTestWidgetSignature(Method method, AxsHomeBackdropGlassTestWidgetArgument kind) {
     if (!method) return NO;
     NSMethodSignature *sig = [NSMethodSignature signatureWithObjCTypes:method_getTypeEncoding(method)];
     const char *ret=AxsHomeBackdropGlassTestWidgetUnqualify(sig.methodReturnType);
-    BOOL returnOK=ret && (integerReturn ? (!strcmp(ret,"q") || !strcmp(ret,"i")) : !strcmp(ret,"v"));
+    BOOL returnOK=ret && !strcmp(ret,"v");
     if (!returnOK || sig.numberOfArguments != (kind == AxsHomeBackdropGlassTestWidgetNoArgument ? 2 : 3)) return NO;
     const char *selfType = AxsHomeBackdropGlassTestWidgetUnqualify([sig getArgumentTypeAtIndex:0]);
     const char *cmdType = AxsHomeBackdropGlassTestWidgetUnqualify([sig getArgumentTypeAtIndex:1]);
@@ -618,46 +608,18 @@ static void AxsHomeBackdropGlassTestWidgetInstall(AxsHomeBackdropGlassTestWidget
     Method method = class_getInstanceMethod(cls,selector);
     BOOL widgetHost = !strcmp(slot->className,"CHUISWidgetHostViewController");
     BOOL backgroundUpdate = !strcmp(slot->selectorName,"_updateBackgroundMaterialAndColor");
-    BOOL persistedSnapshotUpdate = widgetHost &&
-        (!strcmp(slot->selectorName,"_updatePersistedSnapshotContent") ||
-         !strcmp(slot->selectorName,"_updatePersistedSnapshotContentIfNecessary"));
     slot->suppressWhenReady = backgroundUpdate &&
         (!strcmp(slot->className,"CHUISAvocadoHostViewController") || widgetHost);
-    if (persistedSnapshotUpdate) slot->suppressWhenReady = YES;
     /* RWB 2.1.1 declares _updateBackgroundMaterialAndColor as void. Do not
      * reject the iOS 16 host hook by assuming the unrelated integer-return
      * path; the live method encoding is checked below. */
-    slot->integerReturn=NO;
-    if (!AxsHomeBackdropGlassTestWidgetSignature(method,slot->argument,slot->integerReturn)) return;
+    if (!AxsHomeBackdropGlassTestWidgetSignature(method,slot->argument)) return;
     IMP prior = method_getImplementation(method);
     if (!prior) return;
     slot->owner = cls; slot->selector = selector; slot->original = prior;
     IMP replacement = NULL;
-    /* ef74 is void; f2f4 returns integer 2 when 11940 is allowed. */
-    if (slot->argument == AxsHomeBackdropGlassTestWidgetNoArgument && slot->suppressWhenReady && slot->integerReturn) {
-        replacement=imp_implementationWithBlock(^NSInteger(__unsafe_unretained UIViewController *object) {
-            BOOL suppress=NO;
-            @try { suppress=NSThread.isMainThread && !AxsHomeBackdropGlassTestWidgetExcluded(object.isViewLoaded ? object.view : nil) &&
-                AxsHomeBackdropGlassTestWidgetShouldSuppressBackgroundUpdate(object); }
-            @catch (__unused NSException *exception) { suppress=NO; }
-            if (suppress) return 2;
-            if (NSThread.isMainThread) (void)AxsHomeBackdropGlassTestWidgetRestore(AxsHomeBackdropGlassTestWidgetGetState(object,NO));
-            NSInteger result=((NSInteger(*)(id,SEL))slot->original)(object,slot->selector);
-            /* A stale journal/geometry takes the native path, not a permanent
-             * teardown. Re-evaluate after UIKit has installed its new values. */
-            AxsHomeBackdropGlassTestWidgetAfter(object);
-            return result;
-        });
-    } else if (slot->argument == AxsHomeBackdropGlassTestWidgetNoArgument) {
+    if (slot->argument == AxsHomeBackdropGlassTestWidgetNoArgument) {
         replacement = imp_implementationWithBlock(^(__unsafe_unretained UIViewController *object) {
-            /* RWB directly suppresses these CHUISWidgetHost background and
-             * persisted-snapshot updates for eligible widgets. Do not couple
-             * this host path to the separate Liquid glass readiness journal. */
-            BOOL directRWBHost=NO;
-            @try { directRWBHost=slot->suppressWhenReady && NSThread.isMainThread &&
-                AxsHomeBackdropGlassTestWidgetShouldSuppressRWBHostUpdate(object); }
-            @catch (__unused NSException *exception) { directRWBHost=NO; }
-            if (directRWBHost) return;
             if (slot->suppressWhenReady) {
                 BOOL suppress=NO;
                 @try { suppress=NSThread.isMainThread && !AxsHomeBackdropGlassTestWidgetExcluded(object.isViewLoaded ? object.view : nil) &&
