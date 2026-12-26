@@ -117,6 +117,8 @@ static void AxsHomeBackdropGlassTestUIKitInstallHook(Class cls,SEL selector,IMP 
     *original=before;
     MSHookMessageEx(cls,selector,replacement,&saved);
     if (saved && saved!=replacement) *original=saved;
+    else if (method_getImplementation(class_getInstanceMethod(cls,selector))==before)
+        *original=NULL; // Allow a retry if the hook did not install.
 }
 
 // Motion/dual-thumb adaptation of LiquidAss by winaviation-tweaks (CC BY-NC 4.0).

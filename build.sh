@@ -23,4 +23,5 @@ make clean DEBUG=0 FINALPACKAGE=1
 # dm.pl can retain host numeric uid/gid even when it writes root/wheel names.
 # Normalize archive ownership numerically; postinst separately reapplies setuid.
 make package DEBUG=0 FINALPACKAGE=1 messages=yes THEOS_PACKAGE_SCHEME="$SCHEME" PACKAGE_VERSION="${PACKAGE_VERSION:-5.2.4}" _THEOS_PLATFORM_DPKG_DEB="$(pwd)/scripts/dpkg-deb-root" _THEOS_PLATFORM_DPKG_DEB_COMPRESSION=xz
+python3 scripts/optimize-deb.py "packages/com.haoge.springtwelve_${PACKAGE_VERSION:-5.2.4}_iphoneos-arm64e.deb"
 find packages -type f -name '*.deb' -print

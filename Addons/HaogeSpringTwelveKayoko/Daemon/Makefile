@@ -8,7 +8,7 @@ kayokod_FRAMEWORKS = Foundation
 kayokod_CODESIGN_FLAGS = -Sentitlements.plist
 kayokod_INSTALL_PATH = /usr/libexec
 ifeq ($(FINALPACKAGE),1)
-kayokod_CFLAGS += -Oz -g0 -flto
+kayokod_CFLAGS += -g0 -flto
 kayokod_LDFLAGS += -flto -Wl,-dead_strip
 endif
 

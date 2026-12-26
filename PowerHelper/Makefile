@@ -14,10 +14,6 @@ HaogeSpringTwelvePowerHelper_INSTALL_PATH = /usr/local/libexec
 # Theos uses CODESIGN_FLAGS (not CODE_SIGN_FLAGS); ldid requires -S<plist>.
 HaogeSpringTwelvePowerHelper_CODESIGN_FLAGS = -S"$(THEOS_PROJECT_DIR)/PowerHelper/entitlements.plist"
 
-ifeq ($(FINALPACKAGE),1)
-HaogeSpringTwelvePowerHelper_CFLAGS += -Oz
-endif
-
 include $(THEOS_MAKE_PATH)/tool.mk
 
 # Per-instance after-stage also runs through aggregate's internal-stage path.
