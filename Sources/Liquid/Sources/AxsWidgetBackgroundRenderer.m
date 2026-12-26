@@ -21,22 +21,14 @@ static BOOL Eligible(UIWindow *window) {
     return identifier && ![exclusions containsObject:identifier];
 }
 
-static void UpdateOpacity(CALayer *layer, BOOL active);
-
 static void UpdateColor(UIView *view, BOOL active) {
     // A background display callback cannot safely query UIKit for its window.
     // Cache the last main-thread decision only on the actual render layer.
-    BOOL renderLayer = [view.layer isKindOfClass:NSClassFromString(@"RBLayer")];
-    if (renderLayer) {
-        // Prepare alpha on the main thread before a worker can clear shapes.
-        UpdateOpacity(view.layer, active);
+    if ([view.layer isKindOfClass:NSClassFromString(@"RBLayer")]) {
         objc_setAssociatedObject(view.layer, &eligibleLayer, active ? @YES : nil, OBJC_ASSOCIATION_RETAIN);
     }
     UIColor *old = objc_getAssociatedObject(view, &savedColor);
-    // Leave labels, controls and other content backgrounds intact.
-    UIWindow *window = view.window;
-    BOOL surface = renderLayer || view == window || view == window.rootViewController.viewIfLoaded;
-    if (active && surface) {
+    if (active && ![NSStringFromClass(view.class) containsString:@"UIHostingView"]) {
         UIColor *color = view.backgroundColor;
         if (!color || [color isEqual:UIColor.clearColor]) return;
         objc_setAssociatedObject(view, &savedColor, color, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -58,6 +50,7 @@ static void Moved(UIView *view, SEL cmd) {
 }
 
 static void UpdateOpacity(CALayer *layer, BOOL active) {
+    if (systemMajor < 17) return;
     if (active && layer.opaque) {
         objc_setAssociatedObject(layer, &savedOpaque, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         layer.opaque = NO;
@@ -107,6 +100,7 @@ static void InstallRenderer(void) {
 static void RefreshTree(UIView *view, BOOL active, Class renderLayer) {
     UpdateColor(view, active);
     if (renderLayer && [view.layer isKindOfClass:renderLayer]) {
+        UpdateOpacity(view.layer, active);
         [view.layer setNeedsDisplay];
     }
     for (UIView *child in view.subviews.copy) RefreshTree(child, active, renderLayer);
