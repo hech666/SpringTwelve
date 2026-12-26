@@ -101,8 +101,8 @@ static void Install(Class cls, SEL sel, IMP hook, IMP *original, const char *arg
 }
 
 static void InstallRenderer(void) {
-    Install(NSClassFromString(@"RBShape"), NSSelectorFromString(@"setRect:"),
-            (IMP)SetRect, &originalRect, @encode(CGRect));
+    // Keep RBShape geometry intact. Clearing these rectangles causes the
+    // widget host to composite a black fill above the liquid-glass backdrop.
     Install(NSClassFromString(@"RBLayer"), @selector(display), (IMP)Display, &originalDisplay, NULL);
     Install(UIView.class, @selector(layoutSubviews), (IMP)Layout, &originalLayout, NULL);
     Install(UIView.class, @selector(didMoveToWindow), (IMP)Moved, &originalMove, NULL);
