@@ -524,6 +524,8 @@ static void AxsHomeBackdropGlassTestWidgetProcess(UIViewController *controller) 
     if (!isfinite(radius) || radius <= 0.0) radius = 22.0;
     radius = MIN(radius, MIN(w,h)*0.5);
     glass.userInteractionEnabled = NO; glass.opaque = NO;
+    // Diagnostic: keep host cleanup and readiness intact, isolate the glass contribution.
+    glass.alpha = 0.0;
     glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     glass.blurRadiusOverride = @(([NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:
         (NSOperatingSystemVersion){17,0,0}] ? 4.0 : 12.0) * settings.blur);
