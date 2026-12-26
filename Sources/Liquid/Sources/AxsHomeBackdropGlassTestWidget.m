@@ -7,6 +7,7 @@
 #import <dispatch/dispatch.h>
 #include <math.h>
 #include <string.h>
+#include <dlfcn.h>
 
 /* HOST-ONLY EXPERIMENTAL / INCOMPLETE Liquidify restoration (e430/ee54-fdb8).
  * No WidgetRenderer, UIView/UIWindow, snapshot, scheme or label hooks. This does
@@ -50,9 +51,11 @@ static AxsHomeBackdropGlassTestWidgetHook AxsHomeBackdropGlassTestWidgetHooks[] 
     AXS_WIDGET_HOOK("SBHWidgetViewController","viewDidLayoutSubviews",AxsHomeBackdropGlassTestWidgetNoArgument),
     AXS_WIDGET_HOOK("SBHWidgetStackViewController","setView:",AxsHomeBackdropGlassTestWidgetObjectArgument),
     AXS_WIDGET_HOOK("SBHWidgetStackViewController","viewWillAppear:",AxsHomeBackdropGlassTestWidgetBoolArgument),
+    AXS_WIDGET_HOOK("SBHWidgetStackViewController","viewDidAppear:",AxsHomeBackdropGlassTestWidgetBoolArgument),
     AXS_WIDGET_HOOK("SBHWidgetStackViewController","viewDidLayoutSubviews",AxsHomeBackdropGlassTestWidgetNoArgument),
     AXS_WIDGET_HOOK("WGWidgetListItemViewController","setView:",AxsHomeBackdropGlassTestWidgetObjectArgument),
     AXS_WIDGET_HOOK("WGWidgetListItemViewController","viewWillAppear:",AxsHomeBackdropGlassTestWidgetBoolArgument),
+    AXS_WIDGET_HOOK("WGWidgetListItemViewController","viewDidAppear:",AxsHomeBackdropGlassTestWidgetBoolArgument),
     AXS_WIDGET_HOOK("WGWidgetListItemViewController","viewDidLayoutSubviews",AxsHomeBackdropGlassTestWidgetNoArgument)
 };
 #undef AXS_WIDGET_HOOK
@@ -62,6 +65,7 @@ static NSUInteger AxsHomeBackdropGlassTestWidgetInstallEvents;
 static BOOL AxsHomeBackdropGlassTestWidgetBusy;
 @class AxsHomeBackdropGlassTestWidgetState;
 static NSHashTable<AxsHomeBackdropGlassTestWidgetState *> *AxsHomeBackdropGlassTestWidgetStates;
+static id AxsHomeBackdropGlassTestWidgetPageObserver;
 typedef NS_ENUM(NSUInteger, AxsHomeBackdropGlassTestWidgetHelper) {
     AxsWidgetHelperNone, AxsWidgetHelperEffect12358,
     AxsWidgetHelperStack124b4, AxsWidgetHelperList12614
@@ -94,6 +98,8 @@ typedef NS_ENUM(NSUInteger, AxsHomeBackdropGlassTestWidgetHelper) {
 @property(nonatomic) NSUInteger retryAttempts;
 @property(nonatomic, weak) UIWindow *refreshWindow;
 @property(nonatomic) NSUInteger refreshGeneration;
+@property(nonatomic) NSUInteger visibilityGeneration;
+@property(nonatomic, strong) UITraitCollection *renderedTraits;
 @end
 
 static BOOL AxsHomeBackdropGlassTestWidgetEqual(id a, id b) {
@@ -263,6 +269,7 @@ static void AxsHomeBackdropGlassTestWidgetAfter(UIViewController *controller);
 static void AxsWidgetSchedulePass(UIViewController *controller,
         AxsHomeBackdropGlassTestWidgetState *state, double delay, BOOL retry) {
     NSUInteger generation = state.refreshGeneration;
+    NSUInteger visibility = state.visibilityGeneration;
     __weak UIViewController *weakController = controller;
     __weak AxsHomeBackdropGlassTestWidgetState *weakState = state;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
@@ -270,6 +277,7 @@ static void AxsWidgetSchedulePass(UIViewController *controller,
         AxsHomeBackdropGlassTestWidgetState *current = weakState;
         UIViewController *host = weakController;
         if (!current || generation != current.refreshGeneration) return;
+        if (!retry && visibility != current.visibilityGeneration) return;
         if (retry) current.retryScheduled = NO;
         if (!host || AxsHomeBackdropGlassTestWidgetGetState(host, NO) != current) return;
         AxsHomeBackdropGlassTestWidgetAfter(host);
@@ -395,6 +403,8 @@ static BOOL AxsHomeBackdropGlassTestWidgetShouldSuppressBackgroundUpdate(UIViewC
         !CGSizeEqualToSize(gb.size,b.size) || !CGSizeEqualToSize(gf.size,b.size) ||
         !CGPointEqualToPoint(gf.origin,b.origin)) return NO;
     UIView *background=AxsHomeBackdropGlassTestWidgetBackground(root);
+    if (!background && state.background && AxsHomeBackdropGlassTestWidgetLive(root,state.background) &&
+        AxsHomeBackdropGlassTestWidgetSafeBackground(root,state.background)) background=state.background;
     if (!background || background!=state.background || !AxsHomeBackdropGlassTestWidgetSafeBackground(root,background)) return NO;
     /* Suppression only while every journalled property still has our applied
      * value. Unknown API, detached targets or stale writes take original path. */
@@ -555,13 +565,28 @@ static void AxsHomeBackdropGlassTestWidgetProcess(UIViewController *controller,
         AxsHomeBackdropGlassTestWidgetIsKind(controller,@"CHUISAvocadoHostViewController");
     if (chronoHost && !AxsHomeBackdropGlassTestWidgetSafeBackground(root,background))
         background=nil;
+    if (chronoHost && !background && state.background && AxsHomeBackdropGlassTestWidgetLive(root,state.background) &&
+        AxsHomeBackdropGlassTestWidgetSafeBackground(root,state.background)) background=state.background;
     if ((!chronoHost && !AxsHomeBackdropGlassTestWidgetSafeBackground(root,background)) ||
         (helperBackground && !AxsHomeBackdropGlassTestWidgetSafeBackground(root,helperBackground))) {
         (void)AxsHomeBackdropGlassTestWidgetRestore(state); return;
     }
+    BOOL retainedGlass=state.glass && state.glass.superview==root && state.window==root.window &&
+        !state.glass.layer.hidden && [state.glass axs_homeBackdropNativeReady];
     if (state.background!=background || state.helperBackground!=helperBackground ||
-        state.helper!=helper || state.window!=root.window)
-        if (!AxsHomeBackdropGlassTestWidgetRestore(state)) return;
+        state.helper!=helper || state.window!=root.window) {
+        // UIKit can swap the material while returning from an app. Release
+        // the old writes without detaching a working glass on the same host.
+        if (retainedGlass && state.helper==helper) {
+            if (!AxsHomeBackdropGlassTestWidgetRestoreJournal(root,state.changes)) {
+                (void)AxsHomeBackdropGlassTestWidgetRestore(state);
+                return;
+            }
+        } else {
+            retainedGlass=NO;
+            if (!AxsHomeBackdropGlassTestWidgetRestore(state)) return;
+        }
+    }
     state.background=background; state.helperBackground=helperBackground; state.helper=helper; state.window=root.window;
     if (!state.glass) state.glass = [AxsHomeBackdropGlassTestNativeView axs_homeBackdropCreateWithFrame:bounds];
     AxsHomeBackdropGlassTestNativeView *glass = state.glass;
@@ -583,10 +608,19 @@ static void AxsHomeBackdropGlassTestWidgetProcess(UIViewController *controller,
     radius = MIN(radius, MIN(w,h)*0.5);
     glass.userInteractionEnabled = NO; glass.opaque = NO;
     glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    glass.blurRadiusOverride = @(([NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:
+    NSNumber *blur = @(([NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:
         (NSOperatingSystemVersion){17,0,0}] ? 4.0 : 12.0) * settings.blur);
-    glass.refractionStrengthOverride = @(40.0 * settings.dispersion);
-    glass.refractionHeightOverride = @(1.0 + 22.0 * settings.refractionThickness);
+    NSNumber *strength = @(40.0 * settings.dispersion);
+    NSNumber *height = @(1.0 + 22.0 * settings.refractionThickness);
+    BOOL reuse = retainedGlass && CGRectEqualToRect(glass.frame,bounds) &&
+        CGRectEqualToRect(glass.bounds,((CGRect){CGPointZero,bounds.size})) &&
+        glass.layer.cornerRadius==radius && glass.layer.maskedCorners==(background ?: root).layer.maskedCorners &&
+        [state.renderedTraits isEqual:root.traitCollection] &&
+        [glass.blurRadiusOverride isEqual:blur] && [glass.refractionStrengthOverride isEqual:strength] &&
+        [glass.refractionHeightOverride isEqual:height];
+    glass.blurRadiusOverride = blur;
+    glass.refractionStrengthOverride = strength;
+    glass.refractionHeightOverride = height;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     BOOL ready = NO;
@@ -598,8 +632,13 @@ static void AxsHomeBackdropGlassTestWidgetProcess(UIViewController *controller,
         /* Original 115c0/11618: attach to ROOT, update using GLASS itself. */
         if (glass.superview!=root) [root insertSubview:glass atIndex:0];
         [root sendSubviewToBack:glass];
-        [glass axs_homeBackdropUpdateForHost:glass style:1];
-        ready = [glass axs_homeBackdropNativeReady];
+        if (reuse) ready=YES;
+        else {
+            [glass axs_homeBackdropUpdateForHost:glass style:1];
+            ready = [glass axs_homeBackdropNativeReady];
+            if (!ready) ready = [glass axs_homeBackdropRebuildForHost:glass style:1];
+            if (ready) state.renderedTraits=root.traitCollection;
+        }
         if (ready) {
             if (glass.superview != root) [root insertSubview:glass atIndex:0];
             [root sendSubviewToBack:glass];
@@ -696,6 +735,47 @@ static void AxsHomeBackdropGlassTestWidgetAfter(UIViewController *controller) {
     @finally { AxsHomeBackdropGlassTestWidgetBusy = NO; }
 }
 
+static void AxsHomeBackdropGlassTestWidgetRefreshVisibleHost(UIViewController *controller) {
+    if (!NSThread.isMainThread || AxsHomeBackdropGlassTestWidgetBusy) {
+        AxsHomeBackdropGlassTestWidgetAfter(controller);
+        return;
+    }
+    UIView *root=controller.viewIfLoaded;
+    AxsHomeBackdropGlassTestWidgetState *prior=AxsHomeBackdropGlassTestWidgetGetState(controller,NO);
+    BOOL attached=root.window && prior.refreshWindow==root.window;
+    AxsHomeBackdropGlassTestWidgetAfter(controller);
+    AxsHomeBackdropGlassTestWidgetState *state=AxsHomeBackdropGlassTestWidgetGetState(controller,NO);
+    // Newly attached hosts have already scheduled both passes in WidgetAfter.
+    if (!attached || !state || state!=prior || !root.window || state.refreshWindow!=root.window) return;
+    ++state.visibilityGeneration;
+    [root setNeedsLayout];
+    AxsWidgetSchedulePass(controller,state,0.12,NO);
+    AxsWidgetSchedulePass(controller,state,0.55,NO);
+}
+
+static void AxsHomeBackdropGlassTestWidgetInstallPageObserver(void) {
+    if (AxsHomeBackdropGlassTestWidgetPageObserver) return;
+    void *symbol=dlsym(RTLD_DEFAULT,"SBFolderControllerCurrentPageIndexDidChangeNotification");
+    if (!symbol) symbol=dlsym(RTLD_DEFAULT,"_SBFolderControllerCurrentPageIndexDidChangeNotification");
+    NSString *name=symbol ? *(NSString * __unsafe_unretained const *)symbol :
+        @"SBFolderControllerCurrentPageIndexDidChangeNotification";
+    if (![name isKindOfClass:NSString.class] || !name.length) return;
+    AxsHomeBackdropGlassTestWidgetPageObserver =
+        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil
+            queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) {
+                static BOOL pending;
+                if (pending) return;
+                pending=YES;
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    pending=NO;
+                    AxsHomeBackdropGlassTestSettings settings=AxsHomeBackdropGlassTestCurrentSettings();
+                    if (!settings.enabled || !settings.widgetEnabled) return;
+                    for (UIViewController *controller in AxsHomeBackdropGlassTestWidgetControllers.allObjects)
+                        if (controller.viewIfLoaded.window) AxsHomeBackdropGlassTestWidgetRefreshVisibleHost(controller);
+                });
+            }];
+}
+
 static const char *AxsHomeBackdropGlassTestWidgetUnqualify(const char *type) {
     while (type && *type && strchr("rnNoORV",*type)) ++type;
     return type;
@@ -787,7 +867,8 @@ static void AxsHomeBackdropGlassTestWidgetInstall(AxsHomeBackdropGlassTestWidget
     } else {
         replacement = imp_implementationWithBlock(^(__unsafe_unretained UIViewController *object,BOOL value) {
             ((void(*)(id,SEL,BOOL))slot->original)(object,slot->selector,value);
-            AxsHomeBackdropGlassTestWidgetAfter(object);
+            if (!strcmp(slot->selectorName,"viewDidAppear:")) AxsHomeBackdropGlassTestWidgetRefreshVisibleHost(object);
+            else AxsHomeBackdropGlassTestWidgetAfter(object);
         });
     }
     if (!replacement) return;
@@ -806,6 +887,7 @@ void AxsHomeBackdropGlassTestInstallWidgetHooks(void) {
     if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"] ||
         AxsHomeBackdropGlassTestWidgetInstallEvents >= 10) return;
     ++AxsHomeBackdropGlassTestWidgetInstallEvents;
+    AxsHomeBackdropGlassTestWidgetInstallPageObserver();
     for (NSUInteger i = 0; i < sizeof(AxsHomeBackdropGlassTestWidgetHooks)/sizeof(AxsHomeBackdropGlassTestWidgetHooks[0]); ++i)
         AxsHomeBackdropGlassTestWidgetInstall(&AxsHomeBackdropGlassTestWidgetHooks[i]);
 }
