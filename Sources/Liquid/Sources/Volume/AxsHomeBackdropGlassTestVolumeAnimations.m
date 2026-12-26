@@ -5,14 +5,9 @@
 #include <math.h>
 
 static const void *AxsHomeBackdropGlassTestVolumeLayerStateKey=&AxsHomeBackdropGlassTestVolumeLayerStateKey;
-static NSString * const AxsHomeBackdropGlassTestVolumeBoundsSourceKey=@"ly_volume_glass_bounds";
-static NSString * const AxsHomeBackdropGlassTestVolumePositionSourceKey=@"ly_volume_glass_position";
-static NSString * const AxsHomeBackdropGlassTestVolumeOpacitySourceKey=@"ly_volume_glass_opacity";
 static NSString * const AxsHomeBackdropGlassTestVolumeOwnedPrefix=@"AxsHomeBackdropGlassTestVolume.motion.";
 
 @interface AxsHomeBackdropGlassTestVolumeMotionPlan ()
-@property(nonatomic, strong, nullable) CAAnimation *sourceTiming;
-@property(nonatomic) BOOL hasSourceTiming;
 @property(nonatomic,strong,nullable) CAAnimation *positionAnimation;
 @property(nonatomic,strong,nullable) CAAnimation *opacityAnimation;
 @end
@@ -22,9 +17,6 @@ static NSString * const AxsHomeBackdropGlassTestVolumeOwnedPrefix=@"AxsHomeBackd
 @property(nonatomic) BOOL hasLastSize;
 @property(nonatomic, weak) CALayer *sourceIdentity;
 @property(nonatomic, strong) NSMutableSet<NSString *> *ownedKeys;
-@property(nonatomic) BOOL hasOriginalGeometry;
-@property(nonatomic) CGRect originalBounds;
-@property(nonatomic) CGPoint originalPosition;
 @property(nonatomic) CGFloat originalCornerRadius;
 @property(nonatomic, weak) UIView *ownerRoot;
 @property(nonatomic, strong) CAAnimation *originalAnimation;
@@ -33,11 +25,7 @@ static NSString * const AxsHomeBackdropGlassTestVolumeOwnedPrefix=@"AxsHomeBackd
 @property(nonatomic, strong) NSMutableDictionary *tokens;
 @property(nonatomic, strong) NSMutableDictionary *signatures;
 @property(nonatomic, strong) NSMutableDictionary<NSString *,CAAnimation *> *cachedSources;
-@property(nonatomic, strong, nullable) CAAnimation *positionAnimation;
-@property(nonatomic, strong, nullable) CAAnimation *opacityAnimation;
-@property(nonatomic) BOOL wroteBounds, wrotePosition, wroteRadius;
-@property(nonatomic) CGRect writtenBounds;
-@property(nonatomic) CGPoint writtenPosition;
+@property(nonatomic) BOOL wroteRadius;
 @property(nonatomic) CGFloat writtenRadius;
 @end
 @implementation AxsHomeBackdropGlassTestVolumeLayerState
@@ -55,7 +43,7 @@ static CGSize AxsHomeBackdropGlassTestVolumeLiveSize(CALayer *layer) {
 }
 static AxsHomeBackdropGlassTestVolumeLayerState *AxsHomeBackdropGlassTestVolumeState(CALayer *layer, BOOL create) {
     AxsHomeBackdropGlassTestVolumeLayerState *s=objc_getAssociatedObject(layer,AxsHomeBackdropGlassTestVolumeLayerStateKey);
-    if (!s && create) { s=[AxsHomeBackdropGlassTestVolumeLayerState new]; s.originalBounds=layer.bounds; s.originalPosition=layer.position; s.originalCornerRadius=layer.cornerRadius; s.hasOriginalGeometry=YES;
+    if (!s && create) { s=[AxsHomeBackdropGlassTestVolumeLayerState new]; s.originalCornerRadius=layer.cornerRadius;
         if (!AxsHomeBackdropGlassTestVolumeTouched) AxsHomeBackdropGlassTestVolumeTouched=[NSHashTable weakObjectsHashTable];
         [AxsHomeBackdropGlassTestVolumeTouched addObject:layer]; objc_setAssociatedObject(layer,AxsHomeBackdropGlassTestVolumeLayerStateKey,s,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
     return s;
@@ -176,10 +164,8 @@ AxsHomeBackdropGlassTestVolumeMotionPlan *AxsHomeBackdropGlassTestVolumeBuildMot
     if (!source) return plan;
     CGSize animFrom=CGSizeZero,animTo=CGSizeZero;
     CAAnimation *sourceAnimation=AxsHomeBackdropGlassTestVolumeSizeAnimationOnLayer(source,&animFrom,&animTo);
-    plan.sourceTiming=sourceAnimation;
     CAAnimation *normalized=AxsHomeBackdropGlassTestVolumeNormalize(sourceAnimation,source);
     AxsHomeBackdropGlassTestVolumeFindSizeAnimation(normalized,&animFrom,&animTo);
-    plan.hasSourceTiming=(sourceAnimation!=nil);
     CGSize from=AxsHomeBackdropGlassTestVolumeRootFromSize(material,wrapper,source,sourceAnimation,animFrom);
     CGSize to=material.frame.size; /* Original constructor uses source material.frame; never hudRoot.frame. */
     if (!AxsHomeBackdropGlassTestVolumeValidSize(to)) to=wrapper ? wrapper.frame.size : AxsHomeBackdropGlassTestVolumeLiveSize(source);
@@ -244,7 +230,8 @@ static CAAnimation *AxsHomeBackdropGlassTestVolumeRewriteWrapper(CAAnimation *in
     }
     if (![c isKindOfClass:CAPropertyAnimation.class]) return c;
     CAPropertyAnimation *property=(CAPropertyAnimation *)c;
-    if (!property.additive || ![@[@"bounds",@"bounds.size"] containsObject:property.keyPath ?: @""]) return c;
+    if (!property.additive || (![property.keyPath isEqualToString:@"bounds"] &&
+        ![property.keyPath isEqualToString:@"bounds.size"])) return c;
     id (^absolute)(id)=^id(id value) {
         if (![value isKindOfClass:NSValue.class]) return value;
         if (strcmp([value objCType],@encode(CGSize))==0) { CGSize v=[value CGSizeValue]; return [NSValue valueWithCGSize:CGSizeMake(v.width+baseSize.width,v.height+baseSize.height)]; }
@@ -361,11 +348,12 @@ void AxsHomeBackdropGlassTestVolumeApplyMotionPlan(AxsHomeBackdropGlassTestVolum
     CALayer *root=((UIView *)glass).layer, *source=plan.sourceLayer;
     AxsHomeBackdropGlassTestVolumeLayerState *rootState=AxsHomeBackdropGlassTestVolumeState(root,YES); rootState.ownerRoot=hudRoot;
     if (plan.hasSizeTransition && plan.sizeAnimation) {
-        NSArray<NSString *> *paths=@[@"cornerRadius"];
+        NSString *path=@"cornerRadius";
         [CATransaction begin]; [CATransaction setDisableActions:YES];
         @try { root.cornerRadius=plan.toRadius; rootState.writtenRadius=root.cornerRadius; rootState.wroteRadius=YES;
-            for (NSString *path in paths) { CAAnimation *a=[path isEqualToString:@"cornerRadius"] ? AxsHomeBackdropGlassTestVolumeRadiusAnimation(plan.sizeAnimation,plan.fromRadius,plan.toRadius) : AxsHomeBackdropGlassTestVolumeConvert(plan.sizeAnimation,path,plan.fromSize,plan.toSize);
-                if (!a) { AxsHomeBackdropGlassTestVolumeRemove(root,path); continue; }
+            CAAnimation *a=AxsHomeBackdropGlassTestVolumeRadiusAnimation(plan.sizeAnimation,plan.fromRadius,plan.toRadius);
+            if (!a) AxsHomeBackdropGlassTestVolumeRemove(root,path);
+            else {
                 if (a.beginTime!=0 && source) a.beginTime=[root convertTime:a.beginTime fromLayer:source];
                 [a setValue:[NSString stringWithFormat:@"%p:%@:%g:%g:%g:%g",plan.sizeAnimation,path,plan.fromSize.width,plan.fromSize.height,plan.toSize.width,plan.toSize.height] forKey:@"AxsHomeBackdropGlassTestVolume.signature"];
                 AxsHomeBackdropGlassTestVolumeAdd(root,a,AxsHomeBackdropGlassTestVolumeOwnedKey(path));
@@ -383,7 +371,9 @@ void AxsHomeBackdropGlassTestVolumeApplyMotionPlan(AxsHomeBackdropGlassTestVolum
         if (!layer || layer==root || [seen containsObject:layer]) continue; [seen addObject:layer];
         AxsHomeBackdropGlassTestVolumeLayerState *s=AxsHomeBackdropGlassTestVolumeState(layer,YES); s.ownerRoot=hudRoot;
         if (!plan.hasSizeTransition || !plan.sizeAnimation) { AxsHomeBackdropGlassTestVolumeRemove(layer,@"bounds"); AxsHomeBackdropGlassTestVolumeRemove(layer,@"position"); AxsHomeBackdropGlassTestVolumeRemove(layer,@"cornerRadius"); continue; }
-        for (NSString *path in @[@"bounds",@"position",@"cornerRadius"]) {
+        static NSString * const paths[]={@"bounds",@"position",@"cornerRadius"};
+        for (NSUInteger i=0;i<sizeof(paths)/sizeof(paths[0]);++i) {
+            NSString *path=paths[i];
             CAAnimation *a=[path isEqualToString:@"cornerRadius"] ? AxsHomeBackdropGlassTestVolumeRadiusAnimation(plan.sizeAnimation,plan.fromRadius,plan.toRadius) : AxsHomeBackdropGlassTestVolumeConvert(plan.sizeAnimation,path,plan.fromSize,plan.toSize);
             if (!a) { AxsHomeBackdropGlassTestVolumeRemove(layer,path); continue; }
             if (a.beginTime!=0 && source) a.beginTime=[layer convertTime:a.beginTime fromLayer:source];
@@ -393,8 +383,10 @@ void AxsHomeBackdropGlassTestVolumeApplyMotionPlan(AxsHomeBackdropGlassTestVolum
         }
     }
     /* 23fd4: inverse only an additive basic cornerRadius source, all three values. */
-    NSMutableArray<CALayer *> *native=[NSMutableArray array]; if (material.layer) [native addObject:material.layer]; if (wrapper.layer && wrapper.layer!=material.layer) [native addObject:wrapper.layer];
-    for (CALayer *layer in native) {
+    CALayer *native[]={material.layer,wrapper.layer};
+    for (NSUInteger i=0;i<2;++i) {
+        CALayer *layer=native[i];
+        if (!layer || (i && layer==native[0])) continue;
         AxsHomeBackdropGlassTestVolumeLayerState *s=AxsHomeBackdropGlassTestVolumeState(layer,YES); s.ownerRoot=hudRoot; CABasicAnimation *original=nil;
         for (NSString *key in layer.animationKeys.copy) { if ([key hasPrefix:AxsHomeBackdropGlassTestVolumeOwnedPrefix] || [key isEqualToString:@"ly_volume_capsule_corner_radius"] || [key isEqualToString:@"ly_volume_native_corner_compensation"]) continue; CAAnimation *a=[layer animationForKey:key];
             if ([a isKindOfClass:CABasicAnimation.class] && ((CABasicAnimation *)a).additive && [((CABasicAnimation *)a).keyPath isEqualToString:@"cornerRadius"]) { original=(CABasicAnimation *)a; break; } }
@@ -419,8 +411,6 @@ void AxsHomeBackdropGlassTestVolumeRestoreMotionTree(UIView *root) {
         [layers addObjectsFromArray:l.sublayers.copy ?: @[]]; if (l.mask) [layers addObject:l.mask];
         AxsHomeBackdropGlassTestVolumeLayerState *s=AxsHomeBackdropGlassTestVolumeState(l,NO); if (!s) continue;
         for (NSString *key in s.ownedKeys.copy) { CAAnimation *a=[l animationForKey:key]; if (a && [[a valueForKey:@"AxsHomeBackdropGlassTestVolume.token"] isEqual:s.tokens[key]]) [l removeAnimationForKey:key]; }
-        if (s.wroteBounds && CGRectEqualToRect(l.bounds,s.writtenBounds)) l.bounds=s.originalBounds;
-        if (s.wrotePosition && CGPointEqualToPoint(l.position,s.writtenPosition)) l.position=s.originalPosition;
         if (s.wroteRadius && l.cornerRadius==s.writtenRadius) l.cornerRadius=s.originalCornerRadius;
         objc_setAssociatedObject(l,AxsHomeBackdropGlassTestVolumeLayerStateKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [AxsHomeBackdropGlassTestVolumeTouched removeObject:l];

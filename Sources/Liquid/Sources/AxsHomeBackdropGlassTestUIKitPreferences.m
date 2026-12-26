@@ -15,6 +15,7 @@ NSString * const AxsHomeBackdropGlassTestUIKitPreferencesDidChangeNotification =
 static NSString * const AxsHomeBackdropGlassTestUIKitDomain = @"com.axs.home-backdrop-glass-test";
 static NSString * const AxsHomeBackdropGlassTestUIKitDarwinName = @"com.axs.home-backdrop-glass-test.preferences-changed";
 static NSDictionary *AxsHomeBackdropGlassTestUIKitSnapshot;
+static NSDictionary<NSString *,NSNumber *> *cachedGlassConfiguration;
 static NSDictionary *AxsHomeBackdropGlassTestUIKitDefaults;
 static dispatch_once_t AxsHomeBackdropGlassTestUIKitOnce;
 @interface AxsHomeBackdropGlassTestUIKitPreferences : NSObject @end
@@ -52,7 +53,10 @@ static NSDictionary *AxsHomeBackdropGlassTestUIKitReadSnapshot(void) {
 }
 static void AxsHomeBackdropGlassTestUIKitReload(CFNotificationCenterRef center,void *observer,CFStringRef name,const void *object,CFDictionaryRef info) {
     (void)center; (void)observer; (void)name; (void)object; (void)info;
-    @synchronized (AxsHomeBackdropGlassTestUIKitPreferences.class) { AxsHomeBackdropGlassTestUIKitSnapshot=AxsHomeBackdropGlassTestUIKitReadSnapshot(); }
+    @synchronized (AxsHomeBackdropGlassTestUIKitPreferences.class) {
+        AxsHomeBackdropGlassTestUIKitSnapshot=AxsHomeBackdropGlassTestUIKitReadSnapshot();
+        cachedGlassConfiguration=nil;
+    }
     dispatch_async(dispatch_get_main_queue(),^{ [NSNotificationCenter.defaultCenter postNotificationName:AxsHomeBackdropGlassTestUIKitPreferencesDidChangeNotification object:nil]; });
 }
 void AxsHomeBackdropGlassTestUIKitStartPreferences(void) {
@@ -65,24 +69,39 @@ void AxsHomeBackdropGlassTestUIKitStartPreferences(void) {
         }];
     });
 }
+// Read related keys from the same snapshot under the preferences lock.
+static id SnapshotValue(NSString *key) {
+    return AxsHomeBackdropGlassTestUIKitSnapshot[key] ?: AxsHomeBackdropGlassTestUIKitDefaults[key];
+}
 id AxsHomeBackdropGlassTestUIKitPreference(NSString *key) {
     if (![key isKindOfClass:NSString.class] || !key.length) return nil;
     AxsHomeBackdropGlassTestUIKitStartPreferences();
-    @synchronized (AxsHomeBackdropGlassTestUIKitPreferences.class) { return AxsHomeBackdropGlassTestUIKitSnapshot[key] ?: AxsHomeBackdropGlassTestUIKitDefaults[key]; }
+    @synchronized (AxsHomeBackdropGlassTestUIKitPreferences.class) { return SnapshotValue(key); }
 }
 BOOL AxsHomeBackdropGlassTestUIKitFeatureEnabled(NSString *key) {
-    id global=AxsHomeBackdropGlassTestUIKitPreference(@"enabled"),feature=AxsHomeBackdropGlassTestUIKitPreference(key);
+    if (![key isKindOfClass:NSString.class] || !key.length) return NO;
+    AxsHomeBackdropGlassTestUIKitStartPreferences();
+    id global,feature;
+    @synchronized (AxsHomeBackdropGlassTestUIKitPreferences.class) {
+        global=SnapshotValue(@"enabled");
+        feature=SnapshotValue(key);
+    }
     return [global respondsToSelector:@selector(boolValue)] && [global boolValue] && [feature respondsToSelector:@selector(boolValue)] && [feature boolValue];
 }
 static double AxsHomeBackdropGlassTestUIKitUnitNumber(NSString *key) {
-    id value=AxsHomeBackdropGlassTestUIKitPreference(key);
+    id value=SnapshotValue(key);
     double number=[value respondsToSelector:@selector(doubleValue)] ? [value doubleValue] : .5;
     return isfinite(number) ? fmin(1.0,fmax(0.0,number)) : .5;
 }
 NSDictionary<NSString *,NSNumber *> *AxsHomeBackdropGlassTestUIKitGlassConfiguration(void) {
-    double t=AxsHomeBackdropGlassTestUIKitUnitNumber(@"refractionThickness");
-    double d=AxsHomeBackdropGlassTestUIKitUnitNumber(@"dispersion");
-    double b=AxsHomeBackdropGlassTestUIKitUnitNumber(@"blur");
-    BOOL newer=[NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion){17,0,0}];
-    return @{@"blurRadius":@((newer?4.0:12.0)*b),@"refractionStrength":@(40.0*d),@"refractionEdgeDistance":@(1.0+22.0*t),@"refractionOuterEdgeDistance":@2.0,@"meshCornerResolution":@12.0};
+    AxsHomeBackdropGlassTestUIKitStartPreferences();
+    @synchronized (AxsHomeBackdropGlassTestUIKitPreferences.class) {
+        if (cachedGlassConfiguration) return cachedGlassConfiguration;
+        double t=AxsHomeBackdropGlassTestUIKitUnitNumber(@"refractionThickness");
+        double d=AxsHomeBackdropGlassTestUIKitUnitNumber(@"dispersion");
+        double b=AxsHomeBackdropGlassTestUIKitUnitNumber(@"blur");
+        BOOL newer=[NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion){17,0,0}];
+        cachedGlassConfiguration=@{@"blurRadius":@((newer?4.0:12.0)*b),@"refractionStrength":@(40.0*d),@"refractionEdgeDistance":@(1.0+22.0*t),@"refractionOuterEdgeDistance":@2.0,@"meshCornerResolution":@12.0};
+        return cachedGlassConfiguration;
+    }
 }

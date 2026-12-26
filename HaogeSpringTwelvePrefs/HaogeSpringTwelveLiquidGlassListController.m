@@ -6,6 +6,16 @@
 static NSString * const HaogeSpringTwelveLiquidGlassDomain = @"com.axs.home-backdrop-glass-test";
 static NSString * const HaogeSpringTwelveLiquidGlassChanged = @"com.axs.home-backdrop-glass-test.preferences-changed";
 
+// Reuse the suite, never cache the values across reads or writes.
+static NSUserDefaults *LiquidGlassDefaults(void) {
+    static NSUserDefaults *defaults;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        defaults = [[NSUserDefaults alloc] initWithSuiteName:HaogeSpringTwelveLiquidGlassDomain];
+    });
+    return defaults;
+}
+
 @implementation HaogeSpringTwelveLiquidGlassListController
 
 - (NSString *)haoge_springtwelve_specifierPlistName {
@@ -15,7 +25,7 @@ static NSString * const HaogeSpringTwelveLiquidGlassChanged = @"com.axs.home-bac
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
     if (key.length == 0) return nil;
-    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:HaogeSpringTwelveLiquidGlassDomain];
+    NSUserDefaults *defaults = LiquidGlassDefaults();
     NSDictionary *domain = [defaults persistentDomainForName:HaogeSpringTwelveLiquidGlassDomain] ?: @{};
     return domain[key] ?: [specifier propertyForKey:@"default"];
 }
@@ -23,7 +33,7 @@ static NSString * const HaogeSpringTwelveLiquidGlassChanged = @"com.axs.home-bac
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
     if (key.length == 0 || !value) return;
-    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:HaogeSpringTwelveLiquidGlassDomain];
+    NSUserDefaults *defaults = LiquidGlassDefaults();
     NSMutableDictionary *snapshot = [[defaults persistentDomainForName:HaogeSpringTwelveLiquidGlassDomain] mutableCopy];
     if (!snapshot) snapshot = [NSMutableDictionary dictionary];
     if ([key isEqualToString:@"refractionThickness"] || [key isEqualToString:@"dispersion"] || [key isEqualToString:@"blur"]) {
@@ -63,8 +73,7 @@ static NSString * const HaogeSpringTwelveLiquidGlassChanged = @"com.axs.home-bac
 }
 
 - (void)axs_homeBackdropGlassTestSetSliderValue:(double)value specifier:(PSSpecifier *)specifier {
-    if (!isfinite(value)) value = 0.5;
-    [self setPreferenceValue:@(fmax(0.0, fmin(1.0, value))) specifier:specifier];
+    [self setPreferenceValue:@(value) specifier:specifier];
 }
 
 @end

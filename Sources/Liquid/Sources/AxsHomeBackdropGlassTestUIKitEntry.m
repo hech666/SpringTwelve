@@ -32,13 +32,13 @@ static void AxsHomeBackdropGlassTestUIKitActivateEnabledModules(void) {
     }
     if (AxsHomeBackdropGlassTestUIKitProcessIsExtension() ||
         AxsHomeBackdropGlassTestUIKitProcessIsWidgetRenderer()) return;
-    if (AxsHomeBackdropGlassTestUIKitFeatureEnabled(@"keyboardEnabled") && !AxsHomeBackdropGlassTestUIKitKeyboardInstalled) {
+    if (!AxsHomeBackdropGlassTestUIKitKeyboardInstalled && AxsHomeBackdropGlassTestUIKitFeatureEnabled(@"keyboardEnabled")) {
         AxsHomeBackdropGlassTestUIKitKeyboardInstalled=YES;
         AxsHomeBackdropGlassTestRh15KeyboardInstall();
     }
-    if ((AxsHomeBackdropGlassTestUIKitFeatureEnabled(@"switchEnabled") ||
-         AxsHomeBackdropGlassTestUIKitFeatureEnabled(@"sliderEnabled")) &&
-        !AxsHomeBackdropGlassTestUIKitControlsInstalled) {
+    if (!AxsHomeBackdropGlassTestUIKitControlsInstalled &&
+        (AxsHomeBackdropGlassTestUIKitFeatureEnabled(@"switchEnabled") ||
+         AxsHomeBackdropGlassTestUIKitFeatureEnabled(@"sliderEnabled"))) {
         AxsHomeBackdropGlassTestUIKitControlsInstalled=YES;
         AxsHomeBackdropGlassTestUIKitControlsInstall();
     }

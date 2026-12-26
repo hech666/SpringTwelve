@@ -357,8 +357,8 @@ static BOOL AxsHomeBackdropGlassTestNativeViewPass(AxsHomeBackdropGlassTestNativ
     NSString *name=AxsHomeBackdropGlassTestNativeName(view);
     if ([name containsString:@"VisualEffect"] || [name containsString:@"Backdrop"] ||
         [name containsString:@"Material"] || [name containsString:@"Platter"]) {
-        NSArray *keys=@[@"effect",@"backgroundEffect",@"filters",@"weighting",@"blurEnabled",@"allowsGroupBlending"];
-        for (NSUInteger i=0;i<keys.count;++i) {
+        static NSString * const keys[]={@"effect",@"backgroundEffect",@"filters",@"weighting",@"blurEnabled",@"allowsGroupBlending"};
+        for (NSUInteger i=0;i<sizeof(keys)/sizeof(keys[0]);++i) {
             id value=i<3 ? nil : i==3 ? @0.0 : @NO;
             if (!AxsHomeBackdropGlassTestNativeSet(s,view,keys[i],value,YES)) return NO;
         }

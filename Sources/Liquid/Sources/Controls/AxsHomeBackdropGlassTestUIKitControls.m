@@ -16,8 +16,13 @@ extern void MSHookMessageEx(Class cls, SEL selector, IMP replacement, IMP *origi
 @end
 static NSDictionary<NSString *,NSNumber *> *AxsHomeBackdropGlassTestUIKitControlGlassConfiguration(void) {
     /* Switch/slider thumb optics are fixed independently from global glass sliders. */
-    return @{@"blurRadius":@0.0,@"refractionStrength":@4.0,@"refractionEdgeDistance":@5.0,
-        @"refractionOuterEdgeDistance":@2.0,@"meshCornerResolution":@12.0};
+    static NSDictionary *configuration;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        configuration=@{@"blurRadius":@0.0,@"refractionStrength":@4.0,@"refractionEdgeDistance":@5.0,
+            @"refractionOuterEdgeDistance":@2.0,@"meshCornerResolution":@12.0};
+    });
+    return configuration;
 }
 @implementation AxsHomeBackdropGlassTestControlGlassView
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -33,7 +38,10 @@ static NSDictionary<NSString *,NSNumber *> *AxsHomeBackdropGlassTestUIKitControl
     if (!NSThread.isMainThread || !self.renderer || CGRectGetWidth(self.bounds)<2.0 || CGRectGetHeight(self.bounds)<2.0) return NO;
     self.renderer.frame=self.bounds; self.renderer.layer.cornerRadius=self.layer.cornerRadius;
     self.renderer.layer.cornerCurve=kCACornerCurveContinuous;
-    self.renderer.AxsHomeBackdropGlassTestUIKitNative_configurationNumbers=AxsHomeBackdropGlassTestUIKitControlGlassConfiguration();
+    // The setter discards the mesh and rebuilds all filters.
+    NSDictionary *configuration=AxsHomeBackdropGlassTestUIKitControlGlassConfiguration();
+    if (![self.renderer.AxsHomeBackdropGlassTestUIKitNative_configurationNumbers isEqualToDictionary:configuration])
+        self.renderer.AxsHomeBackdropGlassTestUIKitNative_configurationNumbers=configuration;
     self.renderer.glassFillColorOverride=UIColor.clearColor;
     [self.renderer axs_homeBackdropUpdateForHost:self.renderer style:1];
     BOOL ready=[self.renderer axs_homeBackdropNativeReady];
@@ -100,17 +108,15 @@ static BOOL AxsHomeBackdropGlassTestUIKitHookSignature(Method method,NSUInteger 
     if (args>=4) { method_getArgumentType(method,3,a3,sizeof(a3)); if (arg3 && strcmp(a3,arg3)!=0) return NO; }
     return YES;
 }
-static BOOL AxsHomeBackdropGlassTestUIKitInstallHook(Class cls,SEL selector,IMP replacement,IMP *original,BOOL *installed,NSUInteger args,const char *arg2,const char *arg3) {
-    if (*installed) return YES;
+static void AxsHomeBackdropGlassTestUIKitInstallHook(Class cls,SEL selector,IMP replacement,IMP *original,NSUInteger args,const char *arg2,const char *arg3) {
+    if (*original) return;
     Method method=cls ? class_getInstanceMethod(cls,selector) : NULL;
-    if (!AxsHomeBackdropGlassTestUIKitHookSignature(method,args,arg2,arg3)) return NO;
+    if (!AxsHomeBackdropGlassTestUIKitHookSignature(method,args,arg2,arg3)) return;
     IMP before=method_getImplementation(method),saved=NULL;
-    if (!before || before==replacement) return NO;
+    if (!before || before==replacement) return;
     *original=before;
     MSHookMessageEx(cls,selector,replacement,&saved);
     if (saved && saved!=replacement) *original=saved;
-    *installed=saved!=NULL && saved!=replacement;
-    return *installed;
 }
 
 // Motion/dual-thumb adaptation of LiquidAss by winaviation-tweaks (CC BY-NC 4.0).
@@ -219,7 +225,6 @@ static CADisplayLink *AxsHomeBackdropGlassTestUIKitControlStart(id<AxsHomeBackdr
 @property(nonatomic) CFTimeInterval expandedUntil;
 @property(nonatomic) CFTimeInterval lastTouchTime;
 @property(nonatomic) CFTimeInterval lastTickTime;
-@property(nonatomic) CFTimeInterval animationStartedAt;
 @property(nonatomic,strong) CADisplayLink *displayLink;
 @property(nonatomic) CGFloat targetExpansion;
 @property(nonatomic,strong) NSMutableArray<AxsHomeBackdropGlassTestUIKitVisibilityRecord *> *hiddenViews;
@@ -603,9 +608,6 @@ static CADisplayLink *AxsHomeBackdropGlassTestUIKitControlStart(id<AxsHomeBackdr
 }
 @end
 
-static BOOL AxsHomeBackdropGlassTestUIKitControlFeatureEnabled(NSString *key) {
-    return AxsHomeBackdropGlassTestUIKitFeatureEnabled(key);
-}
 static void AxsHomeBackdropGlassTestUIKitHideSliderNative(UISlider *host,AxsHomeBackdropGlassTestUIKitControlSlider *overlay) {
     if (!host || !overlay) return;
     for (UIView *child in host.subviews.copy) {
@@ -630,7 +632,7 @@ static void AxsHomeBackdropGlassTestUIKitRestoreSwitch(UISwitch *host) {
 }
 static void AxsHomeBackdropGlassTestUIKitReconcileSlider(UISlider *host) {
     if (!host || [host isKindOfClass:AxsHomeBackdropGlassTestUIKitControlSlider.class]) return;
-    if (!AxsHomeBackdropGlassTestUIKitControlFeatureEnabled(@"sliderEnabled") || !host.window || host.hidden || host.alpha<0.01) { AxsHomeBackdropGlassTestUIKitRestoreSlider(host); return; }
+    if (!AxsHomeBackdropGlassTestUIKitFeatureEnabled(@"sliderEnabled") || !host.window || host.hidden || host.alpha<0.01) { AxsHomeBackdropGlassTestUIKitRestoreSlider(host); return; }
     AxsHomeBackdropGlassTestUIKitControlSlider *overlay=objc_getAssociatedObject(host,AxsHomeBackdropGlassTestUIKitSliderOverlayKey);
     if (!overlay) {
         overlay=[[AxsHomeBackdropGlassTestUIKitControlSlider alloc] initWithFrame:host.bounds]; overlay.host=host;
@@ -645,7 +647,7 @@ static void AxsHomeBackdropGlassTestUIKitReconcileSlider(UISlider *host) {
 }
 static void AxsHomeBackdropGlassTestUIKitReconcileSwitch(UISwitch *host) {
     if (!host || [host isKindOfClass:AxsHomeBackdropGlassTestUIKitControlSwitch.class]) return;
-    if (!AxsHomeBackdropGlassTestUIKitControlFeatureEnabled(@"switchEnabled") || !host.window || host.hidden || host.alpha<0.01) { AxsHomeBackdropGlassTestUIKitRestoreSwitch(host); return; }
+    if (!AxsHomeBackdropGlassTestUIKitFeatureEnabled(@"switchEnabled") || !host.window || host.hidden || host.alpha<0.01) { AxsHomeBackdropGlassTestUIKitRestoreSwitch(host); return; }
     AxsHomeBackdropGlassTestUIKitControlSwitch *overlay=objc_getAssociatedObject(host,AxsHomeBackdropGlassTestUIKitSwitchOverlayKey);
     if (!overlay) {
         overlay=[[AxsHomeBackdropGlassTestUIKitControlSwitch alloc] initWithFrame:host.bounds]; overlay.host=host;
@@ -678,25 +680,6 @@ static IMP AxsHomeBackdropGlassTestUIKitSwitchOrigDidMove;
 static IMP AxsHomeBackdropGlassTestUIKitSwitchOrigLayout;
 static IMP AxsHomeBackdropGlassTestUIKitSwitchOrigSetOnAnimated;
 static IMP AxsHomeBackdropGlassTestUIKitSwitchOrigSetEnabled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderDidMoveInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderLayoutInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderSetValueInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderSetValueAnimatedInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderSetMinimumInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderSetMaximumInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderSetContinuousInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderSetMinimumTintInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderSetMaximumTintInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderSetThumbTintInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderSetTintInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderTintChangedInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderSetMinimumImageInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderSetMaximumImageInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSliderSetEnabledInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSwitchDidMoveInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSwitchLayoutInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSwitchSetOnAnimatedInstalled;
-static BOOL AxsHomeBackdropGlassTestUIKitSwitchSetEnabledInstalled;
 
 static void AxsHomeBackdropGlassTestUIKitSliderDidMove(id object,SEL selector) {
     ((void(*)(id,SEL))AxsHomeBackdropGlassTestUIKitSliderOrigDidMove)(object,selector);
@@ -796,33 +779,33 @@ static void AxsHomeBackdropGlassTestUIKitRefreshControls(void) {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(),^{ AxsHomeBackdropGlassTestUIKitRefreshControls(); }); return; }
     for (UISlider *host in AxsHomeBackdropGlassTestUIKitSliderHosts.allObjects) AxsHomeBackdropGlassTestUIKitReconcileSlider(host);
     for (UISwitch *host in AxsHomeBackdropGlassTestUIKitSwitchHosts.allObjects) AxsHomeBackdropGlassTestUIKitReconcileSwitch(host);
-    if (!AxsHomeBackdropGlassTestUIKitControlFeatureEnabled(@"sliderEnabled") &&
-        !AxsHomeBackdropGlassTestUIKitControlFeatureEnabled(@"switchEnabled")) return;
+    if (!AxsHomeBackdropGlassTestUIKitFeatureEnabled(@"sliderEnabled") &&
+        !AxsHomeBackdropGlassTestUIKitFeatureEnabled(@"switchEnabled")) return;
     AxsHomeBackdropGlassTestUIKitScanWindows();
 }
 static void AxsHomeBackdropGlassTestUIKitInstallControlHooks(void) {
     if (AxsHomeBackdropGlassTestUIKitControlsInstalled) return;
     Class slider=UISlider.class,sw=UISwitch.class;
     const char *f=@encode(float), *b=@encode(BOOL), *obj="@";
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(didMoveToWindow),(IMP)AxsHomeBackdropGlassTestUIKitSliderDidMove,&AxsHomeBackdropGlassTestUIKitSliderOrigDidMove,&AxsHomeBackdropGlassTestUIKitSliderDidMoveInstalled,2,NULL,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(layoutSubviews),(IMP)AxsHomeBackdropGlassTestUIKitSliderLayout,&AxsHomeBackdropGlassTestUIKitSliderOrigLayout,&AxsHomeBackdropGlassTestUIKitSliderLayoutInstalled,2,NULL,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setValue:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetValue,&AxsHomeBackdropGlassTestUIKitSliderOrigSetValue,&AxsHomeBackdropGlassTestUIKitSliderSetValueInstalled,3,f,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setValue:animated:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetValueAnimated,&AxsHomeBackdropGlassTestUIKitSliderOrigSetValueAnimated,&AxsHomeBackdropGlassTestUIKitSliderSetValueAnimatedInstalled,4,f,b);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setMinimumValue:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetMinimum,&AxsHomeBackdropGlassTestUIKitSliderOrigSetMinimum,&AxsHomeBackdropGlassTestUIKitSliderSetMinimumInstalled,3,f,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setMaximumValue:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetMaximum,&AxsHomeBackdropGlassTestUIKitSliderOrigSetMaximum,&AxsHomeBackdropGlassTestUIKitSliderSetMaximumInstalled,3,f,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setContinuous:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetContinuous,&AxsHomeBackdropGlassTestUIKitSliderOrigSetContinuous,&AxsHomeBackdropGlassTestUIKitSliderSetContinuousInstalled,3,b,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setMinimumTrackTintColor:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetMinimumTint,&AxsHomeBackdropGlassTestUIKitSliderOrigSetMinimumTint,&AxsHomeBackdropGlassTestUIKitSliderSetMinimumTintInstalled,3,obj,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setMaximumTrackTintColor:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetMaximumTint,&AxsHomeBackdropGlassTestUIKitSliderOrigSetMaximumTint,&AxsHomeBackdropGlassTestUIKitSliderSetMaximumTintInstalled,3,obj,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setThumbTintColor:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetThumbTint,&AxsHomeBackdropGlassTestUIKitSliderOrigSetThumbTint,&AxsHomeBackdropGlassTestUIKitSliderSetThumbTintInstalled,3,obj,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setTintColor:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetTint,&AxsHomeBackdropGlassTestUIKitSliderOrigSetTint,&AxsHomeBackdropGlassTestUIKitSliderSetTintInstalled,3,obj,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(tintColorDidChange),(IMP)AxsHomeBackdropGlassTestUIKitSliderTintChanged,&AxsHomeBackdropGlassTestUIKitSliderOrigTintChanged,&AxsHomeBackdropGlassTestUIKitSliderTintChangedInstalled,2,NULL,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setMinimumValueImage:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetMinimumImage,&AxsHomeBackdropGlassTestUIKitSliderOrigSetMinimumImage,&AxsHomeBackdropGlassTestUIKitSliderSetMinimumImageInstalled,3,obj,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setMaximumValueImage:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetMaximumImage,&AxsHomeBackdropGlassTestUIKitSliderOrigSetMaximumImage,&AxsHomeBackdropGlassTestUIKitSliderSetMaximumImageInstalled,3,obj,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setEnabled:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetEnabled,&AxsHomeBackdropGlassTestUIKitSliderOrigSetEnabled,&AxsHomeBackdropGlassTestUIKitSliderSetEnabledInstalled,3,b,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(sw,@selector(didMoveToWindow),(IMP)AxsHomeBackdropGlassTestUIKitSwitchDidMove,&AxsHomeBackdropGlassTestUIKitSwitchOrigDidMove,&AxsHomeBackdropGlassTestUIKitSwitchDidMoveInstalled,2,NULL,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(sw,@selector(layoutSubviews),(IMP)AxsHomeBackdropGlassTestUIKitSwitchLayout,&AxsHomeBackdropGlassTestUIKitSwitchOrigLayout,&AxsHomeBackdropGlassTestUIKitSwitchLayoutInstalled,2,NULL,NULL);
-    AxsHomeBackdropGlassTestUIKitInstallHook(sw,@selector(setOn:animated:),(IMP)AxsHomeBackdropGlassTestUIKitSwitchSetOnAnimated,&AxsHomeBackdropGlassTestUIKitSwitchOrigSetOnAnimated,&AxsHomeBackdropGlassTestUIKitSwitchSetOnAnimatedInstalled,4,b,b);
-    AxsHomeBackdropGlassTestUIKitInstallHook(sw,@selector(setEnabled:),(IMP)AxsHomeBackdropGlassTestUIKitSwitchSetEnabled,&AxsHomeBackdropGlassTestUIKitSwitchOrigSetEnabled,&AxsHomeBackdropGlassTestUIKitSwitchSetEnabledInstalled,3,b,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(didMoveToWindow),(IMP)AxsHomeBackdropGlassTestUIKitSliderDidMove,&AxsHomeBackdropGlassTestUIKitSliderOrigDidMove,2,NULL,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(layoutSubviews),(IMP)AxsHomeBackdropGlassTestUIKitSliderLayout,&AxsHomeBackdropGlassTestUIKitSliderOrigLayout,2,NULL,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setValue:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetValue,&AxsHomeBackdropGlassTestUIKitSliderOrigSetValue,3,f,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setValue:animated:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetValueAnimated,&AxsHomeBackdropGlassTestUIKitSliderOrigSetValueAnimated,4,f,b);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setMinimumValue:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetMinimum,&AxsHomeBackdropGlassTestUIKitSliderOrigSetMinimum,3,f,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setMaximumValue:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetMaximum,&AxsHomeBackdropGlassTestUIKitSliderOrigSetMaximum,3,f,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setContinuous:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetContinuous,&AxsHomeBackdropGlassTestUIKitSliderOrigSetContinuous,3,b,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setMinimumTrackTintColor:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetMinimumTint,&AxsHomeBackdropGlassTestUIKitSliderOrigSetMinimumTint,3,obj,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setMaximumTrackTintColor:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetMaximumTint,&AxsHomeBackdropGlassTestUIKitSliderOrigSetMaximumTint,3,obj,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setThumbTintColor:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetThumbTint,&AxsHomeBackdropGlassTestUIKitSliderOrigSetThumbTint,3,obj,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setTintColor:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetTint,&AxsHomeBackdropGlassTestUIKitSliderOrigSetTint,3,obj,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(tintColorDidChange),(IMP)AxsHomeBackdropGlassTestUIKitSliderTintChanged,&AxsHomeBackdropGlassTestUIKitSliderOrigTintChanged,2,NULL,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setMinimumValueImage:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetMinimumImage,&AxsHomeBackdropGlassTestUIKitSliderOrigSetMinimumImage,3,obj,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setMaximumValueImage:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetMaximumImage,&AxsHomeBackdropGlassTestUIKitSliderOrigSetMaximumImage,3,obj,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(slider,@selector(setEnabled:),(IMP)AxsHomeBackdropGlassTestUIKitSliderSetEnabled,&AxsHomeBackdropGlassTestUIKitSliderOrigSetEnabled,3,b,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(sw,@selector(didMoveToWindow),(IMP)AxsHomeBackdropGlassTestUIKitSwitchDidMove,&AxsHomeBackdropGlassTestUIKitSwitchOrigDidMove,2,NULL,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(sw,@selector(layoutSubviews),(IMP)AxsHomeBackdropGlassTestUIKitSwitchLayout,&AxsHomeBackdropGlassTestUIKitSwitchOrigLayout,2,NULL,NULL);
+    AxsHomeBackdropGlassTestUIKitInstallHook(sw,@selector(setOn:animated:),(IMP)AxsHomeBackdropGlassTestUIKitSwitchSetOnAnimated,&AxsHomeBackdropGlassTestUIKitSwitchOrigSetOnAnimated,4,b,b);
+    AxsHomeBackdropGlassTestUIKitInstallHook(sw,@selector(setEnabled:),(IMP)AxsHomeBackdropGlassTestUIKitSwitchSetEnabled,&AxsHomeBackdropGlassTestUIKitSwitchOrigSetEnabled,3,b,NULL);
     AxsHomeBackdropGlassTestUIKitControlsInstalled=YES;
 }
 void AxsHomeBackdropGlassTestUIKitControlsInstall(void) {

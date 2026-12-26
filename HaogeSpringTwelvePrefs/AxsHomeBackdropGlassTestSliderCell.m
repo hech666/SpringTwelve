@@ -80,8 +80,8 @@
     self.axs_slider.accessibilityValue = text;
 }
 - (void)axs_homeBackdropGlassTestSliderMoved:(UISlider *)sender {
-    [self axs_homeBackdropGlassTestUpdateLabel];
     if (UIAccessibilityIsVoiceOverRunning()) [self axs_homeBackdropGlassTestSliderCommitted:sender];
+    else [self axs_homeBackdropGlassTestUpdateLabel];
 }
 - (void)axs_homeBackdropGlassTestSliderCommitted:(UISlider *)sender {
     [self axs_homeBackdropGlassTestUpdateLabel];

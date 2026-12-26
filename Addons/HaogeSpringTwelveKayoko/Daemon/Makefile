@@ -7,6 +7,11 @@ kayokod_CFLAGS = -fobjc-arc -DTHEOS_LEAN_AND_MEAN -I$(THEOS_PROJECT_DIR)/Addons/
 kayokod_FRAMEWORKS = Foundation
 kayokod_CODESIGN_FLAGS = -Sentitlements.plist
 kayokod_INSTALL_PATH = /usr/libexec
+ifeq ($(FINALPACKAGE),1)
+kayokod_CFLAGS += -Oz -g0 -flto
+kayokod_LDFLAGS += -flto -Wl,-dead_strip
+endif
+
 include $(THEOS_MAKE_PATH)/tool.mk
 
 after-kayokod-stage::

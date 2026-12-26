@@ -403,8 +403,9 @@ static NSString *HaogeDialASCIIOnlyDigits(NSString *source) {
     return digits;
 }
 
-static NSString *HaogeDialNormalizedLatin(NSString *source) {
-    if (![source isKindOfClass:[NSString class]] || source.length == 0) return @"";
+// Match both prefixes during one scan of the transliterated name. The
+// caller supplies nonempty ASCII digits. Nonletters split initials only.
+static BOOL HaogeDialMatchesPrefix(NSString *source, NSString *digits) {
     NSString *latin = source;
     @try {
         NSString *mandarin = [latin stringByApplyingTransform:NSStringTransformMandarinToLatin reverse:NO];
@@ -415,51 +416,26 @@ static NSString *HaogeDialNormalizedLatin(NSString *source) {
         // The lowercase/ASCII filtering below is a safe fallback on older Foundation implementations.
     }
     latin = [latin lowercaseString];
-    NSMutableString *normalized = [NSMutableString string];
-    BOOL pendingSpace = NO;
-    for (NSUInteger index = 0; index < latin.length; index++) {
-        unichar ch = [latin characterAtIndex:index];
-        if (ch >= 'a' && ch <= 'z') {
-            if (pendingSpace && normalized.length) [normalized appendString:@" "];
-            [normalized appendFormat:@"%C", ch];
-            pendingSpace = NO;
-        } else {
-            pendingSpace = YES;
-        }
-    }
-    return normalized;
-}
-
-static unichar HaogeDialT9DigitForLetter(unichar letter) {
-    switch (letter) {
-        case 'a': case 'b': case 'c': return '2';
-        case 'd': case 'e': case 'f': return '3';
-        case 'g': case 'h': case 'i': return '4';
-        case 'j': case 'k': case 'l': return '5';
-        case 'm': case 'n': case 'o': return '6';
-        case 'p': case 'q': case 'r': case 's': return '7';
-        case 't': case 'u': case 'v': return '8';
-        case 'w': case 'x': case 'y': case 'z': return '9';
-        default: return 0;
-    }
-}
-
-static NSString *HaogeDialT9Code(NSString *normalized, BOOL initialsOnly) {
-    NSMutableString *code = [NSMutableString string];
+    static const char keypad[] = "22233344455566677778889999";
+    NSUInteger count = digits.length, length = latin.length;
+    NSUInteger full = 0, initials = 0;
     BOOL inWord = NO;
-    for (NSUInteger index = 0; index < normalized.length; index++) {
-        unichar ch = [normalized characterAtIndex:index];
-        if (ch >= 'a' && ch <= 'z') {
-            if (!initialsOnly || !inWord) {
-                unichar digit = HaogeDialT9DigitForLetter(ch);
-                [code appendFormat:@"%C", digit];
-            }
-            inWord = YES;
-        } else {
-            inWord = NO;
+    for (NSUInteger i = 0; i < length; ++i) {
+        unichar ch = [latin characterAtIndex:i];
+        if (ch < 'a' || ch > 'z') { inWord = NO; continue; }
+        unichar digit = keypad[ch - 'a'];
+        if (full < count) {
+            if (digit != [digits characterAtIndex:full]) full = NSNotFound;
+            else if (++full == count) return YES;
         }
+        if (!inWord && initials < count) {
+            if (digit != [digits characterAtIndex:initials]) initials = NSNotFound;
+            else if (++initials == count) return YES;
+        }
+        if (full == NSNotFound && initials == NSNotFound) break;
+        inWord = YES;
     }
-    return code;
+    return NO;
 }
 
 static NSString *HaogeDialContactString(id contact, NSString *property) {
@@ -478,36 +454,18 @@ static NSString *HaogeDialPhoneString(id labeledValue) {
     return [value isKindOfClass:[NSString class]] ? value : @"";
 }
 
-static BOOL HaogeDialContactMatches(id contact, NSString *digits) {
-    BOOL matchedByName = NO;
-    NSString *family = HaogeDialContactString(contact, @"familyName");
-    NSString *given = HaogeDialContactString(contact, @"givenName");
-    NSString *middle = HaogeDialContactString(contact, @"middleName");
-    NSString *nickname = HaogeDialContactString(contact, @"nickname");
-    NSString *organization = HaogeDialContactString(contact, @"organizationName");
-    NSString *full = [NSString stringWithFormat:@"%@%@%@%@", family, given, middle, nickname];
-    if (!full.length) full = organization;
-    if (full.length) {
-        NSString *normalized = HaogeDialNormalizedLatin(full);
-        matchedByName = [HaogeDialT9Code(normalized, NO) hasPrefix:digits] ||
-                        [HaogeDialT9Code(normalized, YES) hasPrefix:digits];
-    }
-    // Phone digits are deliberately not a search field; T9 matches only name prefixes.
-    return matchedByName;
-}
-
 static NSArray *HaogeDialFindCandidates(NSArray *contacts, NSString *digits) {
     if (!digits.length || !contacts.count) return @[];
     NSMutableArray *matches = [NSMutableArray arrayWithCapacity:8];
-    for (id contact in contacts) {
-        if (!HaogeDialContactMatches(contact, digits)) continue;
+    for (id contact in contacts) @autoreleasepool {
         NSString *family = HaogeDialContactString(contact, @"familyName");
         NSString *given = HaogeDialContactString(contact, @"givenName");
         NSString *middle = HaogeDialContactString(contact, @"middleName");
         NSString *nickname = HaogeDialContactString(contact, @"nickname");
         NSString *name = [NSString stringWithFormat:@"%@%@%@%@", family, given, middle, nickname];
         if (!name.length) name = HaogeDialContactString(contact, @"organizationName");
-        if (!name.length) continue;
+        // Only name prefixes are searchable. Fetch phones after a match.
+        if (!name.length || !HaogeDialMatchesPrefix(name, digits)) continue;
         NSArray *phones = HaogeDialContactPhones(contact);
         NSString *phone = phones.count ? HaogeDialPhoneString(phones[0]) : @"";
         if (!phone.length) continue;
@@ -667,11 +625,8 @@ static void HaogeDialRefreshT9(id controller) {
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(controller, &HaogeDialT9QueryKey, digits,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
-    if (!digits.length) {
-        HaogeDialShowCandidates(controller, @[]);
-        return;
-    }
     HaogeDialShowCandidates(controller, @[]);
+    if (!digits.length) return;
 
     __weak id weakController = controller;
     HaogeDialLoadContacts(^(NSArray *contacts, BOOL loaded) {

@@ -36,11 +36,7 @@ typedef NS_OPTIONS(NSUInteger,AxsHomeBackdropGlassTestRh15KeyboardRole) {
 @property(nonatomic,strong) AxsHomeBackdropGlassTestUIKitNativeView *glass;
 @property(nonatomic) BOOL ready;
 @property(nonatomic) BOOL shapeOwned;
-@property(nonatomic) CGFloat originalRadius;
-@property(nonatomic,copy) NSString *originalCurve;
 @property(nonatomic) CGFloat appliedRadius;
-@property(nonatomic) BOOL originalMasks;
-@property(nonatomic) BOOL appliedMasks;
 @property(nonatomic,strong) NSMutableArray<AxsHomeBackdropGlassTestRh15KeyboardLayerJournal *> *journal;
 @end
 @implementation AxsHomeBackdropGlassTestRh15KeyboardViewState

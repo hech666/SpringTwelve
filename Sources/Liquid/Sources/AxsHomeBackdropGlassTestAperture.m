@@ -113,9 +113,6 @@ typedef NS_ENUM(NSUInteger, AxsHomeBackdropGlassTestApertureChangeKind) {
 @property(nonatomic, strong, nullable) UIColor *originalLayerBackgroundColor;
 @property(nonatomic, strong, nullable) NSArray *originalFilters;
 @property(nonatomic, strong, nullable) NSArray *originalBackgroundFilters;
-@property(nonatomic) BOOL viewOpaqueOwned;
-@property(nonatomic) BOOL viewBackgroundOwned;
-@property(nonatomic) BOOL layerBackgroundOwned;
 @property(nonatomic) BOOL filtersOwned;
 @property(nonatomic) BOOL backgroundFiltersOwned;
 @property(nonatomic) BOOL originalHostClipsToBounds;

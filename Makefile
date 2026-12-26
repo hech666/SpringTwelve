@@ -20,7 +20,7 @@ HaogeSpringTwelve_CCFLAGS = -std=gnu++17
 # Imported modules keep their own ownership/exception semantics; recorder flags are unchanged.
 Sources/HaogeSpringTwelveMotionX.mm_CFLAGS += -fno-objc-arc -fobjc-exceptions -fcxx-exceptions -fexceptions -fblocks -Wno-unused-parameter
 $(foreach source,$(wildcard Sources/HaogeSpringTwelveI27*.mm),$(eval $(source)_CFLAGS += -fobjc-arc-exceptions -fobjc-exceptions -fcxx-exceptions -fexceptions -fblocks))
-# Size tuning is scoped to the new guards; old recorder and UI flags stay intact.
+# Guard builds keep their independent -Os/-Oz test switch.
 HAOGE_SPRINGTWELVE_GUARD_OPT ?= z
 ifneq ($(filter s z,$(HAOGE_SPRINGTWELVE_GUARD_OPT)),$(HAOGE_SPRINGTWELVE_GUARD_OPT))
 $(error HAOGE_SPRINGTWELVE_GUARD_OPT must be s or z)
@@ -87,6 +87,18 @@ liquideffectUIKit_LIBRARIES = substrate
 Sources/Liquid/Sources/UIKitNative/AxsHomeBackdropGlassTestUIKitNativeMesh.m_CFLAGS += -fno-objc-arc
 ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
   liquideffectUIKit_LIBRARIES += roothide
+endif
+
+# Size-optimized release builds. Keep the tested widget, recording and
+# mesh paths at their existing optimization level.
+ifeq ($(FINALPACKAGE),1)
+  HaogeSpringTwelve_CFLAGS += -Oz
+  HAOGE_KEEP_OS := Hooks/HaogeCallRecording.xm Hooks/HaogeRecordings.xm $(wildcard Sources/HaogeCallRecorder*.mm Sources/HaogeCallRecorder*.m) \
+      $(LIQUID_DIR)/Sources/AxsHomeBackdropGlassTestWidget.m $(LIQUID_DIR)/Sources/AxsWidgetBackgroundRenderer.m \
+      $(LIQUID_DIR)/Sources/Native/AxsHomeBackdropGlassTestNativeMesh.m $(LIQUID_DIR)/Sources/UIKitNative/AxsHomeBackdropGlassTestUIKitNativeMesh.m
+  $(foreach source,$(HAOGE_KEEP_OS),$(eval $(source)_CFLAGS += -Os))
+  liquideffectUIKit_CFLAGS += -Oz -g0 -flto
+  liquideffectUIKit_LDFLAGS += -flto -Wl,-dead_strip
 endif
 
 include $(THEOS_MAKE_PATH)/tweak.mk
