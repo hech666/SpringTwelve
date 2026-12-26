@@ -460,6 +460,43 @@ static void AxsHomeBackdropGlassTestWidgetApplyRWBMaterialMask(
     (void)AxsHomeBackdropGlassTestWidgetSet(state,target,@"alpha",@0,@"opacity",@0);
 }
 
+// A wrapper or a plain backing layer can paint a dark fill over the glass.
+// Only clear the fill, never the image, opacity or contents of that layer.
+static BOOL AxsWidgetClearCoveringFills(AxsHomeBackdropGlassTestWidgetState *state,
+        CALayer *parent, NSUInteger depth, NSUInteger *budget) {
+    if (!depth) return YES;
+    CALayer *root=state.root.layer;
+    CGRect bounds=root.bounds;
+    for (CALayer *layer in parent.sublayers.copy) {
+        if (!*budget) break;
+        --(*budget);
+        id owner=layer.delegate;
+        if (layer.hidden || layer.opacity<=0 || layer==state.glass.layer ||
+            AxsHomeBackdropGlassTestWidgetOwn(owner) ||
+            [owner isKindOfClass:UIControl.class] || [owner isKindOfClass:UILabel.class] ||
+            [owner isKindOfClass:UIImageView.class] || [owner isKindOfClass:UIVisualEffectView.class] ||
+            AxsHomeBackdropGlassTestWidgetIsKind(owner,@"MTMaterialView") ||
+            AxsHomeBackdropGlassTestWidgetIsKind(layer,@"CABackdropLayer")) continue;
+        CGRect frame=[root convertRect:layer.bounds fromLayer:layer];
+        if (!CGRectContainsRect(frame,CGRectInset(bounds,1.0,1.0)) ||
+            frame.size.width>bounds.size.width+2 || frame.size.height>bounds.size.height+2) continue;
+        CGColorRef color=layer.backgroundColor;
+        if (color && CGColorGetAlpha(color)>0.01) {
+            CGFloat r=0,g=0,b=0,a=0;
+            if ([[UIColor colorWithCGColor:color] getRed:&r green:&g blue:&b alpha:&a] &&
+                MAX(r,MAX(g,b))<0.22) {
+                id clear=(__bridge id)UIColor.clearColor.CGColor;
+                if ([owner isKindOfClass:UIView.class] && [(UIView *)owner layer]==layer) {
+                    if (!AxsHomeBackdropGlassTestWidgetSet(state,owner,@"backgroundColor",UIColor.clearColor,
+                                                           @"backgroundColor",clear)) return NO;
+                } else if (!AxsHomeBackdropGlassTestWidgetSet(state,layer,@"backgroundColor",clear,nil,nil)) return NO;
+            }
+        }
+        if (!AxsWidgetClearCoveringFills(state,layer,depth-1,budget)) return NO;
+    }
+    return YES;
+}
+
 static void AxsHomeBackdropGlassTestWidgetProcess(UIViewController *controller) {
     AxsHomeBackdropGlassTestWidgetState *state=AxsHomeBackdropGlassTestWidgetGetState(controller,YES);
     AxsHomeBackdropGlassTestSettings settings=AxsHomeBackdropGlassTestCurrentSettings();
@@ -524,8 +561,6 @@ static void AxsHomeBackdropGlassTestWidgetProcess(UIViewController *controller) 
     if (!isfinite(radius) || radius <= 0.0) radius = 22.0;
     radius = MIN(radius, MIN(w,h)*0.5);
     glass.userInteractionEnabled = NO; glass.opaque = NO;
-    // Diagnostic: keep host cleanup and readiness intact, isolate the glass contribution.
-    glass.alpha = 0.0;
     glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     glass.blurRadiusOverride = @(([NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:
         (NSOperatingSystemVersion){17,0,0}] ? 4.0 : 12.0) * settings.blur);
@@ -579,6 +614,10 @@ static void AxsHomeBackdropGlassTestWidgetProcess(UIViewController *controller) 
                             @"backgroundColor",(__bridge id)UIColor.clearColor.CGColor);
                     if (!ready) break;
                 }
+            }
+            if (ready) {
+                NSUInteger budget=64;
+                ready=AxsWidgetClearCoveringFills(state,root.layer,6,&budget);
             }
             ready = ready && root == (controller.isViewLoaded ? controller.view : nil) &&
                 root.window == state.window && glass.superview == root && [glass axs_homeBackdropNativeReady];

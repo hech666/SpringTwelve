@@ -21,14 +21,26 @@ static BOOL Eligible(UIWindow *window) {
     return identifier && ![exclusions containsObject:identifier];
 }
 
+static void UpdateOpacity(CALayer *layer, BOOL active);
+
 static void UpdateColor(UIView *view, BOOL active) {
     // A background display callback cannot safely query UIKit for its window.
     // Cache the last main-thread decision only on the actual render layer.
-    if ([view.layer isKindOfClass:NSClassFromString(@"RBLayer")]) {
+    BOOL render=[view.layer isKindOfClass:NSClassFromString(@"RBLayer")];
+    BOOL hosting=[NSStringFromClass(view.class) containsString:@"UIHostingView"];
+    UIWindow *window=active ? view.window : nil;
+    BOOL surface=active && window && (render || view==window ||
+        view==window.rootViewController.viewIfLoaded ||
+        (hosting && CGRectContainsRect([view convertRect:view.bounds toView:window],
+                                        CGRectInset(window.bounds,1.0,1.0))));
+    // Prepare transparent backing before the first display, including worker draws.
+    if (surface || objc_getAssociatedObject(view.layer, &savedOpaque))
+        UpdateOpacity(view.layer, surface);
+    if (render) {
         objc_setAssociatedObject(view.layer, &eligibleLayer, active ? @YES : nil, OBJC_ASSOCIATION_RETAIN);
     }
     UIColor *old = objc_getAssociatedObject(view, &savedColor);
-    if (active && ![NSStringFromClass(view.class) containsString:@"UIHostingView"]) {
+    if (active && (!hosting || surface)) {
         UIColor *color = view.backgroundColor;
         if (!color || [color isEqual:UIColor.clearColor]) return;
         objc_setAssociatedObject(view, &savedColor, color, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -50,7 +62,6 @@ static void Moved(UIView *view, SEL cmd) {
 }
 
 static void UpdateOpacity(CALayer *layer, BOOL active) {
-    if (systemMajor < 17) return;
     if (active && layer.opaque) {
         objc_setAssociatedObject(layer, &savedOpaque, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         layer.opaque = NO;
