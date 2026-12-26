@@ -9,14 +9,17 @@ static BOOL enabled;
 static NSSet<NSString *> *exclusions;
 static unsigned systemMajor;
 static IMP originalLayout, originalMove, originalDisplay, originalRect;
-static char savedColor, savedOpaque, eligibleLayer;
+static char savedColor, savedOpaque, eligibleLayer, pendingRefresh;
 static __thread AxsWidgetDrawing *drawing;
 
+static BOOL WidgetScene(UIScene *scene) {
+    return [scene isKindOfClass:NSClassFromString(@"CHUISWidgetScene")] ||
+        [scene isKindOfClass:NSClassFromString(@"CHUISAvocadoWindowScene")];
+}
+
 static BOOL Eligible(UIWindow *window) {
-    if (!enabled || !window) return NO;
+    if (!enabled || !WidgetScene(window.windowScene)) return NO;
     UIWindowScene *scene = window.windowScene;
-    if (![scene isKindOfClass:NSClassFromString(@"CHUISWidgetScene")] &&
-        ![scene isKindOfClass:NSClassFromString(@"CHUISAvocadoWindowScene")]) return NO;
     NSString *identifier = AxsWidgetIdentifier(scene);
     return identifier && ![exclusions containsObject:identifier];
 }
@@ -36,8 +39,10 @@ static void UpdateColor(UIView *view, BOOL active) {
     // Prepare transparent backing before the first display, including worker draws.
     if (surface || objc_getAssociatedObject(view.layer, &savedOpaque))
         UpdateOpacity(view.layer, surface);
-    if (render) {
+    if (render && active != [objc_getAssociatedObject(view.layer, &eligibleLayer) boolValue]) {
         objc_setAssociatedObject(view.layer, &eligibleLayer, active ? @YES : nil, OBJC_ASSOCIATION_RETAIN);
+        // A late attachment may have drawn before the scene had a widget ID.
+        [view.layer setNeedsDisplay];
     }
     UIColor *old = objc_getAssociatedObject(view, &savedColor);
     if (active && (!hosting || surface)) {
@@ -101,8 +106,8 @@ static void Install(Class cls, SEL sel, IMP hook, IMP *original, const char *arg
 }
 
 static void InstallRenderer(void) {
-    // Keep RBShape geometry intact. Clearing these rectangles causes the
-    // widget host to composite a black fill above the liquid-glass backdrop.
+    Install(NSClassFromString(@"RBShape"), NSSelectorFromString(@"setRect:"),
+            (IMP)SetRect, &originalRect, @encode(CGRect));
     Install(NSClassFromString(@"RBLayer"), @selector(display), (IMP)Display, &originalDisplay, NULL);
     Install(UIView.class, @selector(layoutSubviews), (IMP)Layout, &originalLayout, NULL);
     Install(UIView.class, @selector(didMoveToWindow), (IMP)Moved, &originalMove, NULL);
@@ -117,6 +122,38 @@ static void RefreshTree(UIView *view, BOOL active, Class renderLayer) {
     for (UIView *child in view.subviews.copy) RefreshTree(child, active, renderLayer);
 }
 
+// Coalesce visibility and activation for each window. Query eligibility again
+// after UIKit has attached the scene, even when the preferences haven't changed.
+static void ScheduleWindowRefresh(UIWindow *window) {
+    if (!enabled || !WidgetScene(window.windowScene) ||
+        objc_getAssociatedObject(window, &pendingRefresh)) return;
+    objc_setAssociatedObject(window, &pendingRefresh, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak UIWindow *weakWindow = window;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        UIWindow *current = weakWindow;
+        if (!current) return;
+        objc_setAssociatedObject(current, &pendingRefresh, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (!Eligible(current)) return;
+        UIView *root = current.rootViewController.viewIfLoaded;
+        [root setNeedsLayout];
+        [root layoutIfNeeded];
+        RefreshTree(current, YES, NSClassFromString(@"RBLayer"));
+    });
+}
+
+static void RefreshWidgetWindows(void) {
+    Class renderLayer = NSClassFromString(@"RBLayer");
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (!WidgetScene(scene)) continue;
+        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+            // Include newly excluded widgets here to restore their original colors.
+            RefreshTree(window, Eligible(window), renderLayer);
+            ScheduleWindowRefresh(window);
+        }
+    }
+}
+
 static void ReloadRenderer(void) {
     NSDictionary *prefs = AxsWidgetPreferences(YES);
     id global = prefs[@"enabled"], local = prefs[@"widgetEnabled"];
@@ -127,13 +164,7 @@ static void ReloadRenderer(void) {
     exclusions = nextExclusions;
     enabled = next;
     if (enabled) InstallRenderer();
-    if (!originalLayout) return;
-    Class renderLayer = NSClassFromString(@"RBLayer");
-    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-        if (![scene isKindOfClass:UIWindowScene.class]) continue;
-        for (UIWindow *window in ((UIWindowScene *)scene).windows)
-            RefreshTree(window, Eligible(window), renderLayer);
-    }
+    if (originalLayout) RefreshWidgetWindows();
 }
 
 static void PreferencesChanged(CFNotificationCenterRef center, void *observer, CFStringRef name,
@@ -152,9 +183,23 @@ __attribute__((constructor)) static void StartWidgetRenderer(void) {
                 PreferencesChanged, CFSTR("com.axs.home-backdrop-glass-test.preferences-changed"),
                 NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
             ReloadRenderer();
+            [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeVisibleNotification
+                object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+                    if ([note.object isKindOfClass:UIWindow.class]) ScheduleWindowRefresh(note.object);
+                }];
+            [NSNotificationCenter.defaultCenter addObserverForName:UISceneDidActivateNotification
+                object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+                    if (!enabled || !WidgetScene(note.object)) return;
+                    for (UIWindow *window in [(UIWindowScene *)note.object windows])
+                        ScheduleWindowRefresh(window);
+                }];
             [NSNotificationCenter.defaultCenter addObserverForName:NSBundleDidLoadNotification
                 object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) {
-                    if (enabled && (!originalDisplay || !originalRect)) InstallRenderer();
+                    if (enabled && (!originalDisplay || !originalRect)) {
+                        InstallRenderer();
+                        if (originalDisplay && originalRect)
+                            dispatch_async(dispatch_get_main_queue(), ^{ if (enabled) RefreshWidgetWindows(); });
+                    }
                 }];
         });
     }
