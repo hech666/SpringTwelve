@@ -535,6 +535,25 @@ static BOOL AxsHomeBackdropGlassTestNativeFilterStructure(CALayer *layer,BOOL ne
     } @catch (NSException *exception) { (void)exception; _AxsHomeBackdropGlassTestNative_filtersConfigured=NO; self.layer.hidden=YES; }
 }
 
+- (BOOL)axs_updateAttachedHomeGlass {
+    if (!NSThread.isMainThread || !self.layer.superlayer || self.layer.hidden ||
+        ![CATransaction disableActions]) return NO;
+    CGRect b=self.bounds;
+    if (!isfinite(b.origin.x) || !isfinite(b.origin.y) || !isfinite(b.size.width) ||
+        !isfinite(b.size.height) || b.size.width<=1 || b.size.height<=1 ||
+        !isfinite(self.layer.cornerRadius)) return NO;
+    @try {
+        self.AxsHomeBackdropGlassTestNative_usesLockScreenCoverPreferences=NO;
+        if (!_AxsHomeBackdropGlassTestNative_filtersConfigured)
+            [self AxsHomeBackdropGlassTestNative_cc_installBackdropFiltersForStyle:1];
+        [self AxsHomeBackdropGlassTestNative_updateForHostView:self preferredStyle:1 sourceView:nil];
+        return !self.layer.hidden && [self axs_homeBackdropNativeReady];
+    } @catch (__unused NSException *exception) {
+        _AxsHomeBackdropGlassTestNative_filtersConfigured=NO;
+        return NO;
+    }
+}
+
 // Used only by explicit non-Dock route owners after an update readback failed.
 // Cached geometry can still match after UIKit/CA has reset the live filter/mesh.
 // Reinstall once in the same transaction; never enqueue retries or relax readiness.

@@ -20,6 +20,7 @@ typedef NS_ENUM(NSUInteger, AxsHomeBackdropGlassTestOriginalArgKind) {
 };
 typedef NS_ENUM(NSUInteger, AxsHomeBackdropGlassTestOriginalHookAction) {
     AxsHomeBackdropGlassTestOriginalActionMaterial,
+    AxsHomeBackdropGlassTestOriginalActionSearchRoot,
     AxsHomeBackdropGlassTestOriginalActionDockRoot,
     AxsHomeBackdropGlassTestOriginalActionFloatingDockRoot,
     AxsHomeBackdropGlassTestOriginalActionQuickRoot,
@@ -62,6 +63,8 @@ static AxsHomeBackdropGlassTestOriginalHookSlot AxsHomeBackdropGlassTestOriginal
     OH("NCNotificationShortLookView","layoutSubviews",AxsHomeBackdropGlassTestOriginalArgNone,AxsHomeBackdropGlassTestOriginalActionNotificationRoot),
     /* Search route: real MTMaterialView window/layout callbacks. */
     OH("MTMaterialView","didMoveToWindow",AxsHomeBackdropGlassTestOriginalArgNone,AxsHomeBackdropGlassTestOriginalActionMaterial),
+    OH("SBFolderScrollAccessoryView","layoutSubviews",AxsHomeBackdropGlassTestOriginalArgNone,AxsHomeBackdropGlassTestOriginalActionSearchRoot),
+    OH("SBFolderScrollAccessoryView","didMoveToWindow",AxsHomeBackdropGlassTestOriginalArgNone,AxsHomeBackdropGlassTestOriginalActionSearchRoot),
     /* Quick route: the only Quick root selector in original Liquidify. */
     OH("CSQuickActionsButton","layoutSubviews",AxsHomeBackdropGlassTestOriginalArgNone,AxsHomeBackdropGlassTestOriginalActionQuickRoot)
 };
@@ -219,11 +222,34 @@ static void AxsHomeBackdropGlassTestOriginalReplaceRootHost(UIView *root,UIView 
         host=current;
     }
 }
+// Search can move its entire accessory without laying out its material.
+// Inspect only that accessory, with the original route and depth checks.
+static void AxsSearchRefreshMaterials(UIView *root, NSUInteger depth, NSUInteger *budget) {
+    if (!depth || !*budget) return;
+    for (UIView *child in root.subviews.copy) {
+        if (!*budget) break;
+        --*budget;
+        if (child.superview!=root || !child.window) continue;
+        if (object_getClass(child)==NSClassFromString(@"MTMaterialView") &&
+            AxsHomeBackdropGlassTestOriginalRouteForHost(child)==AxsHomeBackdropGlassTestOriginalRouteSearch) {
+            AxsHomeBackdropGlassTestReconcileDockMaterial(child);
+            continue;
+        }
+        AxsSearchRefreshMaterials(child,depth-1,budget);
+    }
+}
 static void AxsHomeBackdropGlassTestOriginalProcess(id object,
     AxsHomeBackdropGlassTestOriginalHookAction action) {
     AxsHomeBackdropGlassTestSettings settings=AxsHomeBackdropGlassTestCurrentSettings();
     UIView *view=[object isKindOfClass:UIView.class] ? object : nil;
     switch (action) {
+        case AxsHomeBackdropGlassTestOriginalActionSearchRoot: {
+            if (!settings.enabled || !settings.searchPillEnabled || !view.window ||
+                !AxsHomeBackdropGlassTestOriginalIsKind(view,@"SBFolderScrollAccessoryView")) return;
+            NSUInteger budget=48;
+            AxsSearchRefreshMaterials(view,8,&budget);
+            break;
+        }
         case AxsHomeBackdropGlassTestOriginalActionDockRoot:
         case AxsHomeBackdropGlassTestOriginalActionFloatingDockRoot:
             if (!view) return;
@@ -246,6 +272,13 @@ static void AxsHomeBackdropGlassTestOriginalProcess(id object,
              * next original layout/window event will reuse and reconcile it. */
             BOOL notificationRouteMiss=route==AxsHomeBackdropGlassTestOriginalRouteNone || !view.window;
             if (notificationRouteMiss && AxsHomeBackdropGlassTestCanRetainNotificationMaterial(view)) return;
+            // A detached but still correctly parented search material can
+            // travel with the accessory. A different parent must requalify.
+            if (!view.window && route==AxsHomeBackdropGlassTestOriginalRouteSearch &&
+                settings.enabled && settings.searchPillEnabled) {
+                AxsHomeBackdropGlassTestReconcileDockMaterial(view);
+                return;
+            }
             if (!view.window || !AxsHomeBackdropGlassTestOriginalRouteEnabled(route,settings))
                 AxsHomeBackdropGlassTestRemoveDockMaterialOverlay(view);
             else AxsHomeBackdropGlassTestReconcileDockMaterial(view);
@@ -281,6 +314,8 @@ static BOOL AxsHomeBackdropGlassTestOriginalRecheckEvent(id object,
     SEL selector=slot->selector;
     UIView *view=[object isKindOfClass:UIView.class] ? object : nil;
     switch (slot->action) {
+        case AxsHomeBackdropGlassTestOriginalActionSearchRoot:
+            return view.window && AxsHomeBackdropGlassTestOriginalIsKind(view,@"SBFolderScrollAccessoryView");
         case AxsHomeBackdropGlassTestOriginalActionQuickRoot:
             return selector==@selector(layoutSubviews) &&
                 AxsHomeBackdropGlassTestOriginalIsKind(view,@"CSQuickActionsButton");

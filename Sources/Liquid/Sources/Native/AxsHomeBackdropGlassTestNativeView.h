@@ -12,6 +12,9 @@ __attribute__((visibility("hidden")))
 - (instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 // Always source:nil, main scope. Call after every bounds/radius/corners/trait change.
 - (void)axs_homeBackdropUpdateForHost:(UIView *)host style:(NSInteger)style;
+// For attached widget/search glass only. Keep the old presentation until the
+// in-place update has been validated in the caller's disabled-actions transaction.
+- (BOOL)axs_updateAttachedHomeGlass;
 // Aperture-only original animation/visibility semantics; default NO, never global.
 @property (nonatomic) BOOL AxsHomeBackdropGlassTestNative_apertureOriginalSemantics;
 // Does not hide the root or use NativeReady; the owner controls inactive visibility.

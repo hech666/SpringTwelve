@@ -25,6 +25,7 @@ static BOOL Eligible(UIWindow *window) {
 }
 
 static void UpdateOpacity(CALayer *layer, BOOL active);
+static void ScheduleWindowRefresh(UIWindow *window, BOOL invalidate);
 
 static void UpdateColor(UIView *view, BOOL active) {
     // A background display callback cannot safely query UIKit for its window.
@@ -43,6 +44,9 @@ static void UpdateColor(UIView *view, BOOL active) {
         objc_setAssociatedObject(view.layer, &eligibleLayer, active ? @YES : nil, OBJC_ASSOCIATION_RETAIN);
         // A late attachment may have drawn before the scene had a widget ID.
         [view.layer setNeedsDisplay];
+        // The scene may have become eligible after its activation callback.
+        // Defer until this layout/move completes. Coalesce by widget window.
+        if (active && window && !drawing) ScheduleWindowRefresh(window, NO);
     }
     UIColor *old = objc_getAssociatedObject(view, &savedColor);
     if (active && (!hosting || surface)) {
@@ -113,33 +117,32 @@ static void InstallRenderer(void) {
     Install(UIView.class, @selector(didMoveToWindow), (IMP)Moved, &originalMove, NULL);
 }
 
-static void RefreshTree(UIView *view, BOOL active, Class renderLayer, BOOL drawNow) {
+static void RefreshTree(UIView *view, BOOL active, Class renderLayer, BOOL invalidate) {
     UpdateColor(view, active);
     if (renderLayer && [view.layer isKindOfClass:renderLayer]) {
         UpdateOpacity(view.layer, active);
-        [view.layer setNeedsDisplay];
+        if (invalidate) [view.layer setNeedsDisplay];
         // Hidden pages can stay dirty until the first swipe. Commit the new
         // backing while the widget scene is still connected and has geometry.
-        if (drawNow && active && !drawing && view.window &&
+        if (active && !drawing && view.window &&
             view.bounds.size.width > 1 && view.bounds.size.height > 1)
             [view.layer displayIfNeeded];
     }
-    for (UIView *child in view.subviews.copy) RefreshTree(child, active, renderLayer, drawNow);
+    for (UIView *child in view.subviews.copy) RefreshTree(child, active, renderLayer, invalidate);
 }
 
-static BOOL PrepareWindow(UIWindow *window) {
-    if (!Eligible(window)) return NO;
+static void PrepareWindow(UIWindow *window, BOOL invalidate) {
+    if (!Eligible(window)) return;
     UIView *root = window.rootViewController.viewIfLoaded;
     [root setNeedsLayout];
     [root layoutIfNeeded];
-    if (!Eligible(window)) return NO;
-    RefreshTree(window, YES, NSClassFromString(@"RBLayer"), YES);
-    return root != nil;
+    if (!Eligible(window)) return;
+    RefreshTree(window, YES, NSClassFromString(@"RBLayer"), invalidate);
 }
 
 // Coalesce visibility and activation for each window. Query eligibility again
 // after UIKit has attached the scene, even when the preferences haven't changed.
-static void ScheduleWindowRefresh(UIWindow *window) {
+static void ScheduleWindowRefresh(UIWindow *window, BOOL invalidate) {
     if (!enabled || !WidgetScene(window.windowScene) ||
         objc_getAssociatedObject(window, &pendingRefresh)) return;
     objc_setAssociatedObject(window, &pendingRefresh, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -147,15 +150,16 @@ static void ScheduleWindowRefresh(UIWindow *window) {
     dispatch_async(dispatch_get_main_queue(), ^{
         UIWindow *current = weakWindow;
         if (!current) return;
-        BOOL prepared = PrepareWindow(current);
+        PrepareWindow(current, invalidate);
         // Keep one trailing pass for a late identifier or replacement layer.
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             UIWindow *late = weakWindow;
             if (!late) return;
-            objc_setAssociatedObject(late, &pendingRefresh, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            if (!prepared) PrepareWindow(late);
-            else if (Eligible(late)) RefreshTree(late, YES, NSClassFromString(@"RBLayer"), YES);
+            // Keep the pending marker through layout so a replacement layer
+            // cannot schedule another trailing pass from inside this one.
+            @try { PrepareWindow(late, YES); }
+            @finally { objc_setAssociatedObject(late, &pendingRefresh, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
         });
     });
 }
@@ -164,10 +168,12 @@ static void RefreshWidgetWindows(void) {
     Class renderLayer = NSClassFromString(@"RBLayer");
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if (!WidgetScene(scene)) continue;
-        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
-            // Include newly excluded widgets here to restore their original colors.
-            RefreshTree(window, Eligible(window), renderLayer, NO);
-            ScheduleWindowRefresh(window);
+        for (UIWindow *window in ((UIWindowScene *)scene).windows.copy) {
+            // Draw connected, sized render layers in the preference pass.
+            // Windows created later enter the same path through layout/move.
+            BOOL active = Eligible(window);
+            if (active || (enabled && !AxsWidgetIdentifier(scene))) ScheduleWindowRefresh(window, NO);
+            RefreshTree(window, active, renderLayer, YES);
         }
     }
 }
@@ -203,7 +209,7 @@ __attribute__((constructor)) static void StartWidgetRenderer(void) {
             ReloadRenderer();
             [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeVisibleNotification
                 object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-                    if ([note.object isKindOfClass:UIWindow.class]) ScheduleWindowRefresh(note.object);
+                    if ([note.object isKindOfClass:UIWindow.class]) ScheduleWindowRefresh(note.object, YES);
                 }];
             for (NSNotificationName event in @[UISceneWillConnectNotification,
                     UISceneWillEnterForegroundNotification, UISceneDidActivateNotification]) {
@@ -211,7 +217,7 @@ __attribute__((constructor)) static void StartWidgetRenderer(void) {
                     object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
                         if (!enabled || !WidgetScene(note.object)) return;
                         for (UIWindow *window in [(UIWindowScene *)note.object windows])
-                            ScheduleWindowRefresh(window);
+                            ScheduleWindowRefresh(window, YES);
                     }];
             }
             [NSNotificationCenter.defaultCenter addObserverForName:NSBundleDidLoadNotification

@@ -102,6 +102,7 @@ static BOOL AxsHomeBackdropGlassTestNativeEqual(id a,id b) { return a==b || [a i
 @property(nonatomic) BOOL pendingRestore;
 @property(nonatomic) BOOL allowDetachedLayerRestore;
 @property(nonatomic) BOOL notificationEstablished;
+@property(nonatomic,strong) UITraitCollection *searchGlassTraits;
 @property(nonatomic,weak) CALayer *auxiliaryLayer;
 @end
 @implementation AxsHomeBackdropGlassTestNativeAttachment
@@ -522,6 +523,14 @@ void AxsHomeBackdropGlassTestReconcileDockMaterial(UIView *host) {
             b.size.width<=4096 && b.size.height<=4096;
         BOOL establishedNotification=AxsHomeBackdropGlassTestCanRetainNotificationMaterial(host);
         if (!supportedGeometry) { AxsHomeBackdropGlassTestNativeRemove(host); return; }
+        // Retain only an existing, ready glass on the exact same search
+        // material. Never start a new attachment while off-window.
+        BOOL establishedSearch=(!host.window || route==AxsHomeBackdropGlassTestNativeSearch) &&
+            s && !s.pendingRestore && s.route==AxsHomeBackdropGlassTestNativeSearch &&
+            settings.enabled && settings.searchPillEnabled && s.glass.layer.superlayer==host.layer &&
+            !s.glass.layer.hidden && [s.glass axs_homeBackdropNativeReady];
+        if (establishedSearch && !host.window &&
+            AxsHomeBackdropGlassTestOriginalRouteForHost(host)==AxsHomeBackdropGlassTestOriginalRouteSearch) return;
         /* Match original Liquidify: a material that temporarily leaves the
          * notification route/window is a no-op, not a teardown. Its attached,
          * established glass and journal survive until a real matching layout. */
@@ -529,6 +538,8 @@ void AxsHomeBackdropGlassTestReconcileDockMaterial(UIView *host) {
         if (!AxsHomeBackdropGlassTestNativeEnabled(route,settings) || !host.window) {
             AxsHomeBackdropGlassTestNativeRemove(host); return;
         }
+        BOOL searchMoved=establishedSearch && route==AxsHomeBackdropGlassTestNativeSearch && s.window!=host.window;
+        if (searchMoved) s.window=host.window;
         if (s && (s.pendingRestore || s.route!=route ||
             (s.window!=host.window && !(route==AxsHomeBackdropGlassTestNativeNotification && establishedNotification)))) {
             AxsHomeBackdropGlassTestNativeRemove(host);
@@ -567,6 +578,11 @@ void AxsHomeBackdropGlassTestReconcileDockMaterial(UIView *host) {
             objc_setAssociatedObject(host,&AxsHomeBackdropGlassTestNativeStateKey,s,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         AxsHomeBackdropGlassTestNativeView *glass=s.glass;
+        BOOL reuseSearch=establishedSearch && !searchMoved && route==AxsHomeBackdropGlassTestNativeSearch &&
+            CGRectEqualToRect(glass.frame,glassBounds) && glass.layer.contentsScale==host.window.screen.scale &&
+            glass.layer.cornerRadius==AxsHomeBackdropGlassTestNativeRadius(host,route) &&
+            glass.layer.maskedCorners==host.layer.maskedCorners &&
+            [s.searchGlassTraits isEqual:host.traitCollection];
         /* For notifications only, remember whether this attachment was visibly
          * healthy before the current UIKit lifecycle update mutates its CA state.
          * A later transient readback failure must not tear down a known-good card. */
@@ -588,6 +604,8 @@ void AxsHomeBackdropGlassTestReconcileDockMaterial(UIView *host) {
             BOOL newer=[NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion){17,0,0}];
             CGFloat blur=(newer?4.0:12.0)*settings.blur;
             NSNumber *h=@(edge), *r=@(strength), *blurValue=@(blur);
+            reuseSearch=reuseSearch && [glass.refractionHeightOverride isEqual:h] &&
+                [glass.refractionStrengthOverride isEqual:r] && [glass.blurRadiusOverride isEqual:blurValue];
             if (![glass.refractionHeightOverride isEqual:h]) glass.refractionHeightOverride=h;
             if (![glass.refractionStrengthOverride isEqual:r]) glass.refractionStrengthOverride=r;
             if (![glass.blurRadiusOverride isEqual:blurValue]) glass.blurRadiusOverride=blurValue;
@@ -613,8 +631,16 @@ void AxsHomeBackdropGlassTestReconcileDockMaterial(UIView *host) {
             glass.layer.cornerCurve=host.layer.cornerCurve;
             glass.layer.maskedCorners=host.layer.maskedCorners;
             AxsHomeBackdropGlassTestNativeSyncCorners(host.layer,glass.layer);
-            [glass axs_homeBackdropUpdateForHost:glass style:1];
-            BOOL nativeReady=[glass axs_homeBackdropNativeReady];
+            // Keep the current backdrop visible during search expansion and
+            // collapse. Revalidate after UIKit updates its material subtree.
+            BOOL nativeReady=reuseSearch && glass.layer.superlayer==attachmentLayer &&
+                !glass.layer.hidden && [glass axs_homeBackdropNativeReady];
+            if (!nativeReady && establishedSearch) {
+                nativeReady=[glass axs_updateAttachedHomeGlass];
+            } else if (!nativeReady) {
+                [glass axs_homeBackdropUpdateForHost:glass style:1];
+                nativeReady=[glass axs_homeBackdropNativeReady];
+            }
             if (!nativeReady && routeMayUnhide) {
                 /* Same-event recovery for Quick/Search/Notification only.
                  * Reinstall cache-backed filters/mesh once before native fallback. */
@@ -639,6 +665,7 @@ void AxsHomeBackdropGlassTestReconcileDockMaterial(UIView *host) {
                 AxsHomeBackdropGlassTestNativeRemove(host); return;
             }
             if (route==AxsHomeBackdropGlassTestNativeNotification) s.notificationEstablished=YES;
+            if (route==AxsHomeBackdropGlassTestNativeSearch) s.searchGlassTraits=host.traitCollection;
             /* An effect setter may have reordered our layer. Never require a
              * later lifecycle event to rediscover or reattach it. */
             if (glass.layer.superlayer!=attachmentLayer || attachmentLayer.sublayers.firstObject!=glass.layer) {
